@@ -1,0 +1,46 @@
+workflows:
+  ios-release:
+    name: DePouch iOS Release
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.puphr.depouch
+      flutter: stable
+      xcode: "26.2"
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: |
+          flutter precache --ios
+          flutter pub get
+      - name: Prepare iOS dependency configuration
+        script: |
+          flutter build ios --release --config-only --no-codesign
+      - name: Set up code signing settings on Xcode project
+        script: |
+          xcode-project use-profiles --project ios/Runner.xcodeproj
+      - name: Build iOS IPA
+        script: |
+          flutter build ipa --release \
+            --build-name=1.0.0 \
+            --build-number=${BUILD_NUMBER:-1} \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
