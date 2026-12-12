@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DePouch — Quit Nicotine Pouches &amp; Smart Taper</title>
+  <meta name="description" content="Quit nicotine pouches on your terms with a personalized Smart Taper schedule, 60-second Craving SOS breather, and 6-stage biological recovery timeline." />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="/">DePouch</a>
+      <div>
+        <a class="link" href="/support/">Support</a>
+        <a class="link" href="/privacy/">Privacy</a>
+        <a class="link" href="/terms/">Terms</a>
+      </div>
+    </nav>
+
+    <h1>Quit Nicotine Pouches.<br/>Keep Your Gums &amp; Cash.</h1>
+    <p class="lead">Calibrate your custom Smart Taper or Cold Turkey plan in 30 seconds. 100% offline-first, private, and built for real-world cravings.</p>
+
+    <div class="card">
+      <h2 style="margin-top:0">Instant Savings &amp; Nicotine Calculator</h2>
+      <div class="grid">
+        <div>
+          <label for="ppd">Pouches per day: <strong id="ppdVal">8</strong></label>
+          <input id="ppd" type="range" min="1" max="25" value="8" />
+        </div>
+        <div>
+          <label for="mg">Strength (mg): <strong id="mgVal">6 mg</strong></label>
+          <input id="mg" type="range" min="3" max="12" step="3" value="6" />
+        </div>
+        <div>
+          <label for="price">Price per can ($): <strong id="priceVal">$6.50</strong></label>
+          <input id="price" type="range" min="3" max="14" step="0.5" value="6.5" />
+        </div>
+      </div>
+      <div class="grid" style="margin-top:20px">
+        <div>
+          <div class="stat" id="yearlyOut">$1,265/yr</div>
+          <div style="color:var(--muted);font-size:13px">Reclaimed every year</div>
+        </div>
+        <div>
+          <div class="stat" id="mgOut">48 mg/day</div>
+          <div style="color:var(--muted);font-size:13px">Daily nicotine load eliminated</div>
+        </div>
+      </div>
+      <div style="margin-top:22px">
+        <a class="btn" href="https://apps.apple.com/app/id6846341479">Get DePouch on the App Store</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Smart Taper or Cold Turkey</h3>
+        <p style="color:var(--muted)">Automatic daily pouch budgets that step down smoothly to zero over 2–8 weeks.</p>
+      </div>
+      <div class="card">
+        <h3>60-Second Craving SOS</h3>
+        <p style="color:var(--muted)">Guided physiological-sigh breathing timer with trigger tracking to ride out acute urges.</p>
+      </div>
+      <div class="card">
+        <h3>6-Stage Recovery Clock</h3>
+        <p style="color:var(--muted)">Track heart rate, nicotine clearance, gum circulation, and dopamine baseline rebound.</p>
+      </div>
+    </div>
+
+    <footer>
+      <span>&copy; 2026 Puphr LLC</span>
+      <a href="/support/">Support</a>
+      <a href="/privacy/">Privacy Policy</a>
+      <a href="/privacy-choices/">Privacy Choices</a>
+      <a href="/terms/">Terms of Use</a>
+    </footer>
+  </div>
+  <script>
+    const ppd = document.getElementById('ppd');
+    const mg = document.getElementById('mg');
+    const price = document.getElementById('price');
+    function update() {
+      const p = +ppd.value, m = +mg.value, c = +price.value;
+      document.getElementById('ppdVal').textContent = p;
+      document.getElementById('mgVal').textContent = m + ' mg';
+      document.getElementById('priceVal').textContent = '$' + c.toFixed(2);
+      const yearly = Math.round((p / 15) * c * 365);
+      document.getElementById('yearlyOut').textContent = '$' + yearly.toLocaleString() + '/yr';
+      document.getElementById('mgOut').textContent = (p * m) + ' mg/day';
+    }
+    [ppd, mg, price].forEach(el => el.addEventListener('input', update));
+    update();
+  </script>
+</body>
+</html>
