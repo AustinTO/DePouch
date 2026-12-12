@@ -13,6 +13,8 @@ workflows:
     integrations:
       app_store_connect: codemagic
     environment:
+      groups:
+        - depouch_signing
       flutter: stable
       xcode: "26.2"
       cocoapods: default
@@ -23,6 +25,7 @@ workflows:
           keychain initialize
           app-store-connect fetch-signing-files "com.puphr.depouch" \
             --type IOS_APP_STORE \
+            --certificate-key="$CERTIFICATE_PRIVATE_KEY" \
             --create
           keychain add-certificates
       - name: Get Flutter packages and run tests
