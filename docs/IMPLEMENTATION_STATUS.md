@@ -90,7 +90,8 @@
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
 | S10.3 App Review notes | Verified | Main | Created `docs/APP_REVIEW_NOTES.md`. |
-| S10.1–S10.2, S10.4–S10.7 Live ASC & Play submission | Blocked (external) | Operator | Requires authorized Codemagic signed IPA build + RevenueCat keys + physical QA/screenshots + Android upload keystore/Play Console setup before submitting. |
+| S10.1–S10.2 App Store Connect & RevenueCat setup | Verified (metadata & catalog) / Pending build | Main + Operator | ASC App `6846341479` (`com.puphr.depouch`) localization & subscriptions `READY_TO_SUBMIT`; RevenueCat `d3127680` (`pro` entitlement, `default` offering) wired with iOS/Android public SDK keys and iOS + Android products (`com.puphr.depouch.pro.annual`/`.weekly`, `depouch_pro:annual`/`:monthly`). Push `main` to trigger Codemagic iOS TestFlight IPA. |
+| S10.5 Google Play Console setup & Internal Testing | Verified (config) / Pending assets & SA JSON | Main + Operator | Play App `4974631265424926476` (`com.puphr.depouch`): signed `app-release.aab` released on Internal Testing; `depouch_pro` (`annual` \$24.99/yr, `monthly` \$4.99/mo) active; all 10 App Content declarations (Privacy Policy, Ads, Sign in details, Advertising ID, Government apps, Financial features, Trader status & Terms, Health apps, Target audience 18+, Content ratings IARC, Data safety w/ optional Purchase history) completed; Store settings (`Health & Fitness`, `austin@puphr.com`, `https://depouch.app.puphr.com/`) & Main Store Listing text saved. Remaining: upload Play Service Account JSON to RevenueCat `app910e90f496`, upload Play visual assets (512×512 icon, 1024×500 feature graphic, release screenshots). |
 
 ### Sprint S11 — First paying customers and measurement
 | Item | Status | Owner | Evidence / Notes |
