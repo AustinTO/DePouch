@@ -1,106 +1,204 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../models/pouch_profile.dart';
-import '../services/taper_engine.dart';
+import '../models/user_profile.dart';
+import '../services/habit_atlas_service.dart';
+import '../services/metrics_engine.dart';
 import '../theme/app_theme.dart';
 
-class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({
-    super.key,
-    required this.onCompleted,
+/// Result returned when the user completes onboarding (S02.8).
+class OnboardingResult {
+  const OnboardingResult({
+    required this.profile,
+    required this.defaultProductName,
+    required this.selectedRoutineIds,
   });
 
-  final void Function(PouchProfile profile) onCompleted;
+  final UserProfile profile;
+  final String defaultProductName;
+  final List<String> selectedRoutineIds;
+}
+
+/// Progressive 4-step onboarding supporting tracking-first, gradual reduction,
+/// strength step-down, target-date quit, immediate cessation, and already-quit users.
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key, required this.onCompleted});
+
+  final Future<void> Function(OnboardingResult result) onCompleted;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final PageController _pageCtrl = PageController();
   int _step = 0;
+  bool _submitting = false;
 
+  GoalStrategy _strategy = GoalStrategy.gradualReduction;
   int _pouchesPerDay = 8;
-  int _mgPerPouch = 6;
-  double _canPriceUsd = 6.50;
+  double _mgPerPouch = 6.0;
   int _pouchesPerCan = 15;
-  QuitReason _reason = QuitReason.gumHealth;
-  QuitGoalMode _goalMode = QuitGoalMode.smartTaper;
-  int _taperWeeks = 4;
+  double _canPrice = 6.50;
+  String _currency = 'USD';
+  final TextEditingController _productNameController = TextEditingController(
+    text: 'Daily Pouch',
+  );
+  final TextEditingController _customMgController = TextEditingController();
 
-  PouchProfile get _draft => PouchProfile(
-        pouchesPerDay: _pouchesPerDay,
-        mgPerPouch: _mgPerPouch,
-        canPriceUsd: _canPriceUsd,
-        pouchesPerCan: _pouchesPerCan,
-        goalMode: _goalMode,
-        taperWeeks: _taperWeeks,
-        startDate: DateTime.now(),
-        primaryReason: _reason,
-      );
+  QuitMotivation _motivation = QuitMotivation.freedom;
+  final Set<String> _selectedRoutineIds = {
+    HabitAtlasService.morningCoffeeId,
+    HabitAtlasService.deepWorkId,
+    HabitAtlasService.highStressId,
+  };
+  PlanPace _pace = PlanPace.steady;
+  int _taperWeeks = 6;
+  bool _enableReminders = false;
+
+  static const _routineChoices = [
+    (HabitAtlasService.morningCoffeeId, 'Morning Coffee'),
+    (HabitAtlasService.commuteDrivingId, 'Commute / Driving'),
+    (HabitAtlasService.deepWorkId, 'Deep Work'),
+    (HabitAtlasService.afterMealsId, 'After Meals'),
+    (HabitAtlasService.highStressId, 'High Stress'),
+    (HabitAtlasService.gamingId, 'Gaming'),
+    (HabitAtlasService.socializingId, 'Socializing'),
+    (HabitAtlasService.boredomScrollingId, 'Boredom / Scrolling'),
+    (HabitAtlasService.wakingUpId, 'Waking Up'),
+    (HabitAtlasService.workBreaksId, 'Work Breaks'),
+  ];
+
+  static const _mgPresets = [1.5, 3.0, 4.0, 6.0, 8.0, 9.0, 12.0];
+  static const _canSizes = [15, 20, 24];
+  static const _currencies = ['USD', 'CAD', 'EUR', 'GBP', 'SEK', 'NOK', 'AUD'];
 
   @override
   void dispose() {
-    _pageCtrl.dispose();
+    _productNameController.dispose();
+    _customMgController.dispose();
     super.dispose();
   }
 
-  void _next() {
-    if (_step < 3) {
-      setState(() => _step++);
-      _pageCtrl.animateToPage(
-        _step,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-      );
-    } else {
-      widget.onCompleted(_draft);
-    }
+  UserProfile _buildDraftProfile() {
+    final nowLocal = DateTime.now();
+    final nowUtc = nowLocal.toUtc();
+    final effectivePouches = _strategy == GoalStrategy.postQuitMaintenance
+        ? 0
+        : _pouchesPerDay;
+    return UserProfile(
+      strategy: _strategy,
+      baselinePouchesPerDay: effectivePouches,
+      baselineMgPerPouch: _mgPerPouch,
+      baselineCanPrice: _canPrice,
+      baselinePouchesPerCan: _pouchesPerCan,
+      currencyCode: _currency,
+      startDate: nowLocal,
+      primaryMotivation: _motivation,
+      motivations: [_motivation],
+      pace: _pace,
+      taperWeeks: _taperWeeks,
+      notificationsEnabled: _enableReminders,
+      dailyCheckinMin: 20 * 60,
+      discreetNotifications: true,
+      createdAtUtc: nowUtc,
+      updatedAtUtc: nowUtc,
+    );
+  }
+
+  Future<void> _finish() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    final profile = _buildDraftProfile();
+    final name = _productNameController.text.trim().isEmpty
+        ? '${_mgPerPouch == _mgPerPouch.roundToDouble() ? _mgPerPouch.toInt() : _mgPerPouch} mg Pouch'
+        : _productNameController.text.trim();
+    await widget.onCompleted(
+      OnboardingResult(
+        profile: profile,
+        defaultProductName: name,
+        selectedRoutineIds: _selectedRoutineIds.toList(),
+      ),
+    );
+    if (mounted) setState(() => _submitting = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final stepsCount = 4;
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
-                children: List.generate(4, (i) {
-                  return Expanded(
-                    child: Container(
-                      height: 4,
-                      margin: EdgeInsets.only(right: i < 3 ? 6 : 0),
-                      decoration: BoxDecoration(
-                        color: i <= _step ? AppTheme.mint : AppTheme.border,
-                        borderRadius: BorderRadius.circular(2),
+                children: [
+                  if (_step > 0)
+                    IconButton(
+                      tooltip: 'Back',
+                      onPressed: () => setState(() => _step--),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    )
+                  else
+                    const SizedBox(width: 48),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: (_step + 1) / stepsCount,
+                        minHeight: 6,
+                        backgroundColor: AppTheme.surfaceElevated,
+                        color: AppTheme.mint,
                       ),
                     ),
-                  );
-                }),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '${_step + 1}/$stepsCount',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(
-              child: PageView(
-                controller: _pageCtrl,
-                physics: const NeverScrollableScrollPhysics(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 children: [
-                  _buildHabitStep(),
-                  _buildSpendStep(),
-                  _buildReasonStep(),
-                  _buildDiagnosisStep(),
+                  if (_step == 0) _buildStrategyStep(),
+                  if (_step == 1) _buildBaselineStep(),
+                  if (_step == 2) _buildRoutinesStep(),
+                  if (_step == 3) _buildPlanSummaryStep(),
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: ElevatedButton(
-                onPressed: _next,
-                child: Text(
-                  _step == 3 ? 'Build My Recovery Plan' : 'Continue',
-                ),
+                onPressed: _submitting
+                    ? null
+                    : () {
+                        if (_step < stepsCount - 1) {
+                          setState(() => _step++);
+                        } else {
+                          _finish();
+                        }
+                      },
+                child: _submitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.black,
+                        ),
+                      )
+                    : Text(
+                        _step < stepsCount - 1 ? 'Continue' : 'Start My Plan',
+                      ),
               ),
             ),
           ],
@@ -109,400 +207,326 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildHabitStep() {
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Let’s baseline your\npouch habit',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-            ),
+  Widget _buildStrategyStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Quit the habit,\nnot just the pouch.',
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+            letterSpacing: -0.5,
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Be honest — this calibrates your taper & recovery clock.',
-            style: TextStyle(fontSize: 15, color: AppTheme.textSecondary),
-          ),
-          const SizedBox(height: 28),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Pouches per day',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '$_pouchesPerDay',
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.mint,
-                      ),
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: _pouchesPerDay.toDouble(),
-                  min: 1,
-                  max: 25,
-                  divisions: 24,
-                  activeColor: AppTheme.mint,
-                  onChanged: (v) => setState(() => _pouchesPerDay = v.round()),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Strength per pouch',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [3, 6, 9, 12].map((mg) {
-              final active = _mgPerPouch == mg;
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _mgPerPouch = mg),
-                  child: Container(
-                    margin: EdgeInsets.only(right: mg == 12 ? 0 : 8),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: active ? AppTheme.mintDim : AppTheme.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: active ? AppTheme.mint : AppTheme.border,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '${mg}mg',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: active ? AppTheme.mint : AppTheme.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSpendStep() {
-    final yearly = _draft.yearlySpendUsd.round();
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'What does a can\ncost you?',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Price per can',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      '\$${_canPriceUsd.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.mint,
-                      ),
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: _canPriceUsd,
-                  min: 3.0,
-                  max: 14.0,
-                  divisions: 22,
-                  activeColor: AppTheme.mint,
-                  onChanged: (v) => setState(() => _canPriceUsd = v),
-                ),
-                const Divider(color: AppTheme.border, height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Pouches per can',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      '$_pouchesPerCan',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.mint,
-                      ),
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: _pouchesPerCan.toDouble(),
-                  min: 10,
-                  max: 24,
-                  divisions: 14,
-                  activeColor: AppTheme.mint,
-                  onChanged: (v) => setState(() => _pouchesPerCan = v.round()),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppTheme.mintDim,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.mint),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'ANNUAL COST PROJECTION',
-                  style: TextStyle(
-                    color: AppTheme.mint,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '\$$yearly / year',
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Plus ${_draft.dailyMgBaseline} mg of nicotine every single day.',
-                  style: const TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReasonStep() {
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'What’s your #1 reason\nto quit?',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 20),
-          ...QuitReason.values.map((r) {
-            final active = r == _reason;
-            return GestureDetector(
-              onTap: () => setState(() => _reason = r),
-              child: Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: active ? AppTheme.surfaceElevated : AppTheme.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: active ? AppTheme.mint : AppTheme.border,
-                    width: active ? 2 : 1,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      r.title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: active ? AppTheme.mint : AppTheme.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      r.subtitle,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ],
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Choose how you want to start. You can switch strategies anytime without losing your history.',
+          style: TextStyle(color: AppTheme.textSecondary, fontSize: 14.5),
+        ),
+        const SizedBox(height: 18),
+        for (final s in GoalStrategy.values) ...[
+          InkWell(
+            onTap: () => setState(() => _strategy = s),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _strategy == s
+                    ? AppTheme.surfaceElevated
+                    : AppTheme.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: _strategy == s ? AppTheme.mint : AppTheme.border,
+                  width: _strategy == s ? 1.6 : 1,
                 ),
               ),
-            );
-          }),
+              child: Row(
+                children: [
+                  Icon(
+                    _strategy == s
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
+                    color: _strategy == s
+                        ? AppTheme.mint
+                        : AppTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.label,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          s.description,
+                          style: const TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _buildDiagnosisStep() {
-    final score = TaperEngine.dependenceScore(_draft);
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Your Nicotine\nReset Blueprint',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppTheme.mintDim,
-                    border: Border.all(color: AppTheme.mint, width: 2),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '$score',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.mint,
-                    ),
-                  ),
+  Widget _buildBaselineStep() {
+    final isAlreadyQuit = _strategy == GoalStrategy.postQuitMaintenance;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Your current baseline',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          isAlreadyQuit
+              ? 'Enter your previous typical product so we can estimate savings honestly on confirmed nicotine-free days.'
+              : 'Used to build your default 1-tap pouch profile and realistic daily targets.',
+          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+        ),
+        const SizedBox(height: 20),
+        if (!isAlreadyQuit) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Pouches per day',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                '$_pouchesPerDay / day',
+                style: const TextStyle(
+                  color: AppTheme.mint,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+            ],
+          ),
+          Slider(
+            value: _pouchesPerDay.toDouble(),
+            min: 0,
+            max: 30,
+            divisions: 30,
+            activeColor: AppTheme.mint,
+            onChanged: (v) => setState(() => _pouchesPerDay = v.round()),
+          ),
+          const SizedBox(height: 12),
+        ],
+        const Text(
+          'Labeled strength per pouch (mg)',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Tracks labeled nicotine content — not absorbed dose.',
+          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mg in _mgPresets)
+              ChoiceChip(
+                label: Text(
+                  mg == mg.roundToDouble() ? '${mg.toInt()} mg' : '$mg mg',
+                ),
+                selected: (_mgPerPouch - mg).abs() < 0.01,
+                onSelected: (_) => setState(() {
+                  _mgPerPouch = mg;
+                  _customMgController.clear();
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _customMgController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Or enter custom mg (e.g. 4.5)',
+          ),
+          onChanged: (val) {
+            final parsed = double.tryParse(val.trim());
+            if (parsed != null && parsed > 0 && parsed <= 50) {
+              setState(() => _mgPerPouch = parsed);
+            }
+          },
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _productNameController,
+          decoration: const InputDecoration(
+            labelText: 'Default product label (optional)',
+            hintText: 'e.g. Mint 6mg',
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Pouches per can',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
                     children: [
-                      const Text(
-                        'Dependence Index',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
+                      for (final size in _canSizes)
+                        ChoiceChip(
+                          label: Text('$size'),
+                          selected: _pouchesPerCan == size,
+                          onSelected: (_) =>
+                              setState(() => _pouchesPerCan = size),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${_draft.dailyMgBaseline} mg/day • Focus: ${_reason.title}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'Choose your quit strategy',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: QuitGoalMode.values.map((m) {
-              final active = m == _goalMode;
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _goalMode = m),
-                  child: Container(
-                    margin: EdgeInsets.only(
-                      right: m == QuitGoalMode.smartTaper ? 10 : 0,
-                    ),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: active ? AppTheme.mintDim : AppTheme.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: active ? AppTheme.mint : AppTheme.border,
-                      ),
-                    ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 110,
+              child: DropdownButtonFormField<String>(
+                initialValue: _currency,
+                decoration: const InputDecoration(labelText: 'Currency'),
+                items: _currencies
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => _currency = v);
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Typical price per can',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '$_currency ${_canPrice.toStringAsFixed(2)}',
+              style: const TextStyle(
+                color: AppTheme.mint,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          value: _canPrice,
+          min: 1.0,
+          max: 25.0,
+          divisions: 48,
+          activeColor: AppTheme.mint,
+          onChanged: (v) => setState(() => _canPrice = v),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRoutinesStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Your strongest cues',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Select the routines where you most often reach for a pouch. These seed your Habit Atlas.',
+          style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (id, label) in _routineChoices)
+              FilterChip(
+                label: Text(label),
+                selected: _selectedRoutineIds.contains(id),
+                onSelected: (selected) {
+                  setState(() {
+                    if (selected) {
+                      _selectedRoutineIds.add(id);
+                    } else {
+                      _selectedRoutineIds.remove(id);
+                    }
+                  });
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        const Text(
+          'Primary reason for changing',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        for (final m in QuitMotivation.values) ...[
+          InkWell(
+            onTap: () => setState(() => _motivation = m),
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _motivation == m
+                    ? AppTheme.surfaceElevated
+                    : AppTheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _motivation == m ? AppTheme.mint : AppTheme.border,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _motivation == m
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
+                    color: _motivation == m
+                        ? AppTheme.mint
+                        : AppTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          m.label,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color:
-                                active ? AppTheme.mint : AppTheme.textPrimary,
-                          ),
+                          m.title,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        const SizedBox(height: 4),
                         Text(
-                          m == QuitGoalMode.smartTaper
-                              ? 'Step down gradually'
-                              : 'Zero pouches today',
+                          m.subtitle,
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppTheme.textSecondary,
@@ -511,39 +535,140 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ],
                     ),
                   ),
-                ),
-              );
-            }).toList(),
+                ],
+              ),
+            ),
           ),
-          if (_goalMode == QuitGoalMode.smartTaper) ...[
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Taper duration',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  '$_taperWeeks weeks',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.mint,
-                  ),
-                ),
-              ],
-            ),
-            Slider(
-              value: _taperWeeks.toDouble(),
-              min: 2,
-              max: 8,
-              divisions: 6,
-              activeColor: AppTheme.mint,
-              onChanged: (v) => setState(() => _taperWeeks = v.round()),
-            ),
-          ],
+          const SizedBox(height: 8),
         ],
-      ),
+      ],
+    );
+  }
+
+  Widget _buildPlanSummaryStep() {
+    final draft = _buildDraftProfile();
+    final day0Target = MetricsEngine.deterministicTargetForDay(
+      strategy: draft.strategy,
+      baselinePouchesPerDay: draft.baselinePouchesPerDay,
+      taperWeeks: draft.taperWeeks,
+      pace: draft.pace,
+      dayIndex: 0,
+    );
+    final showTaperControls =
+        _strategy == GoalStrategy.gradualReduction ||
+        _strategy == GoalStrategy.strengthReduction ||
+        _strategy == GoalStrategy.targetDateQuit;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Your starting plan',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppTheme.mint.withValues(alpha: 0.45)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                MetricsEngine.descriptiveHabitSummary(draft),
+                style: const TextStyle(
+                  color: AppTheme.mint,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Estimated baseline spend: ${draft.currencySymbol}${draft.baselineYearlySpend.round()}/year',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                day0Target == null
+                    ? 'Tracking-only mode: no daily cap while you map your real baseline.'
+                    : 'Day 1 target: $day0Target pouches/day (${draft.strategy.label}).',
+                style: const TextStyle(color: AppTheme.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        if (showTaperControls) ...[
+          const SizedBox(height: 20),
+          const Text(
+            'Reduction pace',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final p in PlanPace.values)
+                ChoiceChip(
+                  label: Text(p.label),
+                  selected: _pace == p,
+                  onSelected: (_) => setState(() => _pace = p),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Target timeline',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                '$_taperWeeks weeks',
+                style: const TextStyle(
+                  color: AppTheme.mint,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          Slider(
+            value: _taperWeeks.toDouble(),
+            min: 2,
+            max: 16,
+            divisions: 14,
+            activeColor: AppTheme.mint,
+            onChanged: (v) => setState(() => _taperWeeks = v.round()),
+          ),
+        ],
+        const SizedBox(height: 12),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Discreet evening check-in reminder (8:00 PM)'),
+          subtitle: const Text(
+            'Optional. Quiet hours default to 10 PM – 8 AM.',
+            style: TextStyle(color: AppTheme.textSecondary, fontSize: 12.5),
+          ),
+          value: _enableReminders,
+          activeThumbColor: AppTheme.mint,
+          onChanged: (v) => setState(() => _enableReminders = v),
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          '100% private & local by default. No account required. DePouch is a habit tracker and behavioral tool, not medical advice.',
+          style: TextStyle(
+            color: AppTheme.textSecondary,
+            fontSize: 12,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 }

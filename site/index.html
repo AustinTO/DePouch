@@ -3,93 +3,731 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>DePouch — Quit Nicotine Pouches &amp; Smart Taper</title>
-  <meta name="description" content="Quit nicotine pouches on your terms with a personalized Smart Taper schedule, 60-second Craving SOS breather, and 6-stage biological recovery timeline." />
+  <title>DePouch — Quit the Habit, Not Just the Pouch</title>
+  <meta name="description" content="Quit nicotine pouches on your terms with one-tap fractional mg logging, adaptive reduction plans, Habit Atlas &amp; Freedom Rehearsals, a personal Coping Playbook, Craving Radar, and free Craving SOS — 100% local and private." />
+  <link rel="canonical" href="https://depouch.austintaylorodell.workers.dev/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#080d12" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DePouch" />
+  <meta property="og:title" content="DePouch — Quit the Habit, Not Just the Pouch" />
+  <meta property="og:description" content="Taper or quit nicotine pouches privately on-device. Interactive savings calculator, adaptive reduction preview, Habit Atlas, Coping Playbook, and free Craving SOS." />
+  <meta property="og:url" content="https://depouch.austintaylorodell.workers.dev/" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="DePouch — Quit the Habit, Not Just the Pouch" />
+  <meta name="twitter:description" content="Private, offline-first nicotine pouch reduction and cessation tracker with adaptive plans, Habit Atlas, Craving Radar, and free Craving SOS." />
+
   <link rel="stylesheet" href="/styles.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "DePouch",
+    "applicationCategory": "HealthApplication",
+    "operatingSystem": "iOS (coming soon), Android (planned)",
+    "url": "https://depouch.austintaylorodell.workers.dev/",
+    "downloadUrl": "https://apps.apple.com/app/id6846341479",
+    "description": "Quit the habit, not just the pouch. DePouch is a private, offline-first nicotine pouch tracker featuring one-tap fractional mg logging, user-controlled adaptive reduction plans, Habit Atlas & Freedom Rehearsals, a personal Coping Playbook, Craving Radar, and free Craving SOS.",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Puphr LLC",
+      "email": "austin@puphr.com"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Does DePouch require an account or upload my habit logs?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. DePouch stores your pouch logs, routine context, and coping sessions locally on your device. No account is required, and your personal habit data is not sold or sent to advertising networks."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does DePouch show labeled nicotine content instead of absorbed nicotine?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Actual nicotine absorption varies widely by pouch brand, moisture, pH, and how long a pouch is held. DePouch tracks labeled nicotine (mg) separately from pouch count so metrics stay transparent rather than guessing absorbed dose."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What happens if I slip or miss a day of logging?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "DePouch never treats untracked days as confirmed nicotine-free days, and a setback does not erase your cumulative history or earlier nicotine-free periods. You can log a brief setback reflection to inform future rehearsals and plan targets."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is Craving SOS free to use?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Immediate Craving SOS tools—including guided breathing, delay timers, urge surfing, and grounding—are free to use anytime, offline, alongside core logging, savings tracking, manual targets, and data export/deletion."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
   <div class="wrap">
-    <nav>
-      <a class="brand" href="/">DePouch</a>
-      <div>
-        <a class="link" href="/support/">Support</a>
-        <a class="link" href="/privacy/">Privacy</a>
-        <a class="link" href="/terms/">Terms</a>
-      </div>
-    </nav>
+    <header class="site-header">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span>DePouch</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#calculator">Calculator</a>
+        <a href="#taper-preview">Plan Preview</a>
+        <a href="#craving-timer">Craving Timer</a>
+        <a href="/guides/">Guides</a>
+        <a href="/support/">Support</a>
+        <a class="nav-cta" href="https://apps.apple.com/app/id6846341479">App Store (Coming Soon)</a>
+      </nav>
+    </header>
 
-    <h1>Quit Nicotine Pouches.<br/>Keep Your Gums &amp; Cash.</h1>
-    <p class="lead">Calibrate your custom Smart Taper or Cold Turkey plan in 30 seconds. 100% offline-first, private, and built for real-world cravings.</p>
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <span class="eyebrow">Private, offline-first pouch cessation</span>
+          <h1 id="hero-title">Quit the habit,<br />not just the pouch.</h1>
+          <p class="lead">
+            Most trackers only count days until a slip wipes them out. DePouch combines one-tap fractional mg logging, transparent adaptive reduction plans, and routine-by-routine Habit Atlas practice—100% locally on your device.
+          </p>
+          <div class="hero-actions">
+            <a class="btn" href="https://apps.apple.com/app/id6846341479">App Store — Coming Soon (iOS)</a>
+            <a class="btn btn-secondary" href="#craving-timer">Try Free Craving Timer</a>
+          </div>
+          <p class="small muted">
+            iOS release in preparation (<a href="https://apps.apple.com/app/id6846341479">App Store ID 6846341479</a>). Android / Google Play version planned.
+          </p>
+          <ul class="trust-pills" aria-label="Key guarantees">
+            <li>No account required</li>
+            <li>100% local habit storage</li>
+            <li>Free immediate Craving SOS</li>
+            <li>Honest labeled-mg math</li>
+          </ul>
+        </div>
 
-    <div class="card">
-      <h2 style="margin-top:0">Instant Savings &amp; Nicotine Calculator</h2>
-      <div class="grid">
-        <div>
-          <label for="ppd">Pouches per day: <strong id="ppdVal">8</strong></label>
-          <input id="ppd" type="range" min="1" max="25" value="8" />
-        </div>
-        <div>
-          <label for="mg">Strength (mg): <strong id="mgVal">6 mg</strong></label>
-          <input id="mg" type="range" min="3" max="12" step="3" value="6" />
-        </div>
-        <div>
-          <label for="price">Price per can ($): <strong id="priceVal">$6.50</strong></label>
-          <input id="price" type="range" min="3" max="14" step="0.5" value="6.5" />
-        </div>
-      </div>
-      <div class="grid" style="margin-top:20px">
-        <div>
-          <div class="stat" id="yearlyOut">$1,265/yr</div>
-          <div style="color:var(--muted);font-size:13px">Reclaimed every year</div>
-        </div>
-        <div>
-          <div class="stat" id="mgOut">48 mg/day</div>
-          <div style="color:var(--muted);font-size:13px">Daily nicotine load eliminated</div>
-        </div>
-      </div>
-      <div style="margin-top:22px">
-        <a class="btn" href="https://apps.apple.com/app/id6846341479">Get DePouch on the App Store</a>
-      </div>
-    </div>
+        <aside class="card" aria-label="How DePouch differs">
+          <span class="tag tag-free">What makes DePouch different</span>
+          <h2 style="font-size:20px">Built for real routines, not generic streaks</h2>
+          <p class="muted small" style="margin-top:0">
+            Quitting pouches is rarely just physical—it is morning coffee, the drive to work, or afternoon stress.
+          </p>
+          <ul style="padding-left:18px;margin:12px 0 0;color:var(--muted);font-size:14px">
+            <li><strong style="color:var(--text)">One-tap logging:</strong> Supports fractional &amp; custom strengths (e.g., 1.5, 3, 4, 6, 8, 9, 12 mg) and mixed strengths per day.</li>
+            <li><strong style="color:var(--text)">Habit Atlas &amp; Rehearsals:</strong> Reclaim specific routines through achievable nicotine-free practice.</li>
+            <li><strong style="color:var(--text)">Coping Playbook &amp; Radar:</strong> See which coping tools actually work for you by context and spot recurring craving windows on-device.</li>
+            <li><strong style="color:var(--text)">No inflated claims:</strong> Never guesses absorbed dose, never promises clinical timelines, and never turns missing days into fake streaks.</li>
+          </ul>
+        </aside>
+      </section>
 
-    <div class="grid">
-      <div class="card">
-        <h3>Smart Taper or Cold Turkey</h3>
-        <p style="color:var(--muted)">Automatic daily pouch budgets that step down smoothly to zero over 2–8 weeks.</p>
-      </div>
-      <div class="card">
-        <h3>60-Second Craving SOS</h3>
-        <p style="color:var(--muted)">Guided physiological-sigh breathing timer with trigger tracking to ride out acute urges.</p>
-      </div>
-      <div class="card">
-        <h3>6-Stage Recovery Clock</h3>
-        <p style="color:var(--muted)">Track heart rate, nicotine clearance, gum circulation, and dopamine baseline rebound.</p>
-      </div>
-    </div>
+      <!-- Savings & Labeled-Nicotine Calculator -->
+      <section id="calculator" class="section" aria-labelledby="calc-title">
+        <div class="card">
+          <div class="section-header">
+            <span class="tag tag-free">Interactive tool</span>
+            <h2 id="calc-title">Savings &amp; Labeled-Nicotine Calculator</h2>
+            <p class="muted" style="margin:0">
+              Adjust pouches per day, exact labeled mg strength (including decimals), container size, price per can, and currency.
+            </p>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:18px">
+            <div class="field">
+              <label for="calc-ppd">
+                <span>Pouches per day</span>
+                <strong id="calc-ppd-val">8 pouches</strong>
+              </label>
+              <input id="calc-ppd" type="range" min="1" max="30" step="1" value="8" />
+            </div>
+
+            <div class="field">
+              <label for="calc-currency">
+                <span>Currency</span>
+                <strong id="calc-currency-val">USD ($)</strong>
+              </label>
+              <select id="calc-currency">
+                <option value="USD" selected>USD ($) — US Dollar</option>
+                <option value="CAD">CAD (CA$) — Canadian Dollar</option>
+                <option value="EUR">EUR (€) — Euro</option>
+                <option value="GBP">GBP (£) — British Pound</option>
+                <option value="SEK">SEK (kr) — Swedish Krona</option>
+                <option value="NOK">NOK (kr) — Norwegian Krone</option>
+                <option value="AUD">AUD (A$) — Australian Dollar</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-bottom:20px">
+            <div class="field">
+              <label for="calc-mg">
+                <span>Labeled strength per pouch (mg)</span>
+              </label>
+              <input id="calc-mg" type="number" min="0.5" max="50" step="0.1" value="6" inputmode="decimal" />
+              <div class="seg-group" role="group" aria-label="Common labeled pouch strengths">
+                <button type="button" class="seg-btn" data-mg="1.5">1.5</button>
+                <button type="button" class="seg-btn" data-mg="3">3</button>
+                <button type="button" class="seg-btn" data-mg="4">4</button>
+                <button type="button" class="seg-btn active" data-mg="6">6</button>
+                <button type="button" class="seg-btn" data-mg="8">8</button>
+                <button type="button" class="seg-btn" data-mg="9">9</button>
+                <button type="button" class="seg-btn" data-mg="12">12</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="calc-ppc">
+                <span>Pouches per can</span>
+              </label>
+              <input id="calc-ppc" type="number" min="1" max="100" step="1" value="15" inputmode="numeric" />
+              <div class="seg-group" role="group" aria-label="Common pouches per can">
+                <button type="button" class="seg-btn active" data-ppc="15">15 / can</button>
+                <button type="button" class="seg-btn" data-ppc="20">20 / can</button>
+                <button type="button" class="seg-btn" data-ppc="24">24 / can</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="calc-price">
+                <span>Price per can</span>
+              </label>
+              <input id="calc-price" type="number" min="0.5" max="100" step="0.25" value="6.50" inputmode="decimal" />
+              <p class="small muted" style="margin:4px 0 0">Enter your local retail price per can or tin.</p>
+            </div>
+          </div>
+
+          <div class="grid-3" aria-live="polite">
+            <div class="stat-box">
+              <div class="stat" id="out-yearly">$1,265</div>
+              <div class="stat-caption">Estimated annual spend (<span id="out-monthly">$104</span>/mo)</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat stat-sky" id="out-cans-yr">195 cans</div>
+              <div class="stat-caption">Estimated cans per year (<span id="out-cans-mo">16.0</span>/mo)</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat" id="out-mg-day">48.0 mg</div>
+              <div class="stat-caption">Daily labeled nicotine (<span id="out-mg-wk">336.0 mg</span>/wk)</div>
+            </div>
+          </div>
+
+          <p class="callout callout-info" style="margin:16px 0 0">
+            <strong>Labeled nicotine content (not absorbed dose):</strong> Printed mg/pouch reflects labeled nicotine content in the pouch. Actual nicotine absorbed varies considerably by brand formulation, pH, moisture, saliva, and how long a pouch is held.
+          </p>
+        </div>
+      </section>
+
+      <!-- Interactive Reduction-Plan Preview -->
+      <section id="taper-preview" class="section" aria-labelledby="taper-title">
+        <div class="card">
+          <div class="section-header">
+            <span class="tag tag-free">Interactive planner preview</span>
+            <h2 id="taper-title">Reduction-Plan Preview</h2>
+            <p class="muted" style="margin:0">
+              Preview a structured weekly step-down from your current baseline. Inside DePouch, targets adapt only when you review and approve proposals.
+            </p>
+          </div>
+
+          <div class="grid-3" style="margin-bottom:20px">
+            <div class="field">
+              <label for="plan-baseline">
+                <span>Baseline pouches / day</span>
+                <strong id="plan-baseline-val">10 / day</strong>
+              </label>
+              <input id="plan-baseline" type="range" min="2" max="30" step="1" value="10" />
+            </div>
+
+            <div class="field">
+              <span class="field-label"><span>Taper pace</span></span>
+              <div class="seg-group" role="group" aria-label="Taper pace">
+                <button type="button" class="seg-btn" data-pace="gentle">Gentle</button>
+                <button type="button" class="seg-btn active" data-pace="steady">Steady</button>
+                <button type="button" class="seg-btn" data-pace="ambitious">Ambitious</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="plan-weeks">
+                <span>Horizon (weeks)</span>
+                <strong id="plan-weeks-val">8 weeks</strong>
+              </label>
+              <input id="plan-weeks" type="range" min="3" max="16" step="1" value="8" />
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Week</th>
+                  <th scope="col">Daily Pouch Target</th>
+                  <th scope="col">Labeled mg / Day*</th>
+                  <th scope="col">Weekly Practice Focus</th>
+                </tr>
+              </thead>
+              <tbody id="plan-tbody"></tbody>
+            </table>
+          </div>
+          <p class="small muted" style="margin:10px 0 0">
+            *Labeled mg/day uses the strength currently selected in the calculator above (<span id="plan-mg-ref">6</span> mg/pouch).
+          </p>
+
+          <p class="callout callout-warn" style="margin:14px 0 0">
+            <strong>User-controlled habit plan — not medical advice:</strong> This preview illustrates a deterministic step-down schedule for habit planning. It is not a medical prescription. Consult a healthcare professional for medical cessation guidance or nicotine replacement therapy.
+          </p>
+        </div>
+      </section>
+
+      <!-- Free On-Page Craving Timer -->
+      <section id="craving-timer" class="section" aria-labelledby="timer-title">
+        <div class="card">
+          <div class="section-header">
+            <span class="tag tag-free">Free Craving SOS preview</span>
+            <h2 id="timer-title">Delay &amp; Physiological-Sigh Timer</h2>
+            <p class="muted" style="margin:0">
+              Acute urges typically crest and ease within a few minutes. Use this timer to pause before reaching for a pouch, following a gentle double-inhale, long-exhale rhythm.
+            </p>
+          </div>
+
+          <div class="timer-shell">
+            <div class="breath-orb-wrap">
+              <div id="breath-orb" class="breath-orb" data-phase="ready">
+                <div id="timer-clock" class="timer-clock">03:00</div>
+                <div id="timer-cue" class="timer-cue">Ready when you are</div>
+              </div>
+              <span id="timer-live" class="small muted" aria-live="polite">Timer set to 3 minutes.</span>
+            </div>
+
+            <div>
+              <div class="field" style="margin-bottom:14px">
+                <span class="field-label"><span>Delay duration</span></span>
+                <div class="seg-group" role="group" aria-label="Craving timer duration">
+                  <button type="button" class="seg-btn" data-duration="60">60 sec</button>
+                  <button type="button" class="seg-btn active" data-duration="180">3 min</button>
+                  <button type="button" class="seg-btn" data-duration="300">5 min</button>
+                </div>
+              </div>
+
+              <div class="hero-actions" style="margin-bottom:14px">
+                <button type="button" id="timer-toggle" class="btn btn-sm">Start Timer</button>
+                <button type="button" id="timer-reset" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
+
+              <p class="small muted" style="margin:0 0 10px">
+                <strong style="color:var(--text)">Breath pattern:</strong> Deep nose inhale (2s) &rarr; short top-up inhale (1s) &rarr; slow extended exhale (5s). Repeat calmly while letting the urge rise and pass like a wave.
+              </p>
+              <p class="callout callout-warn" style="margin:0;font-size:13px">
+                <strong>Safety note:</strong> Do not use interactive visual breathing exercises while driving or operating machinery. If an urge hits behind the wheel, keep your eyes on the road and use a simple verbal delay cue instead.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Core App Features -->
+      <section id="features" class="section" aria-labelledby="features-title">
+        <div class="section-header">
+          <h2 id="features-title">Designed around how pouch habits actually work</h2>
+          <p class="muted" style="margin:0">Four focused tabs — Today, Plan, Habits, and Progress — built for speed during cravings and clarity over weeks.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="tag tag-free">Core free</span>
+            <h3>One-Tap Logging</h3>
+            <p class="muted small">Log a pouch in a single tap with your default strength, or switch strengths/products anytime (including decimals like 1.5 mg or 4.5 mg). Immediate undo and retrospective editing keep records accurate.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag tag-pro">DePouch Pro</span>
+            <h3>Adaptive Reduction Plans</h3>
+            <p class="muted small">Review explainable weekly proposals—hold a target longer, shift a goal date, or step down—based on your confirmed logs and craving difficulty. You stay in control of every change.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag tag-free">Atlas + Pro Rehearsals</span>
+            <h3>Habit Atlas &amp; Rehearsals</h3>
+            <p class="muted small">Map recurring contexts like coffee, commute, work, or stress across real progression states, and practice achievable nicotine-free Freedom Rehearsals without punitive streak resets.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag tag-pro">DePouch Pro</span>
+            <h3>Personal Coping Playbook</h3>
+            <p class="muted small">Compare coping strategies by context with transparent sample sizes and observed outcomes, rather than guessing what works or relying on generic chat scripts.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag tag-pro">DePouch Pro</span>
+            <h3>Craving Radar</h3>
+            <p class="muted small">Surface recurring time-of-day and weekday/weekend high-risk windows strictly from your local history, with optional quiet-hour-aware reminders.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag tag-free">Privacy first</span>
+            <h3>100% Local &amp; Honest</h3>
+            <p class="muted small">No account sign-up, no ad trackers, and full JSON/CSV-style export and complete local deletion. Missing days are marked untracked—never counted as fake abstinence.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Guides Hub Preview -->
+      <section class="section" aria-labelledby="guides-title">
+        <div class="card">
+          <div class="section-header">
+            <span class="tag tag-free">Evidence-informed guides</span>
+            <h2 id="guides-title">Practical guides for quitting nicotine pouches</h2>
+            <p class="muted" style="margin:0">
+              Grounded in CDC, NIH Smokefree.gov, and FDA resources—with clear notes separating combustible smoking research from oral pouch-specific evidence.
+            </p>
+          </div>
+          <div class="grid-3">
+            <a class="card-subtle" href="/guides/how-to-quit-nicotine-pouches/" style="text-decoration:none;color:inherit">
+              <h3 style="color:var(--mint);font-size:17px">How to Quit Nicotine Pouches</h3>
+              <p class="small muted" style="margin:0">Cold turkey vs. tapering, preparing your environment, and breaking routine links.</p>
+            </a>
+            <a class="card-subtle" href="/guides/nicotine-pouch-withdrawal-and-tapering/" style="text-decoration:none;color:inherit">
+              <h3 style="color:var(--mint);font-size:17px">Withdrawal &amp; Tapering</h3>
+              <p class="small muted" style="margin:0">What withdrawal feels like in days 1–28, labeled vs. absorbed mg, and flexible step-downs.</p>
+            </a>
+            <a class="card-subtle" href="/guides/manage-triggers-and-cravings/" style="text-decoration:none;color:inherit">
+              <h3 style="color:var(--mint);font-size:17px">Triggers &amp; Cravings</h3>
+              <p class="small muted" style="margin:0">Urge surfing, physiological sighs, replacement rituals, and recovering from slips.</p>
+            </a>
+          </div>
+          <div style="margin-top:16px">
+            <a class="btn btn-secondary btn-sm" href="/guides/">Browse all quitting guides &rarr;</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="section" aria-labelledby="faq-title">
+        <div class="section-header">
+          <h2 id="faq-title">Frequently Asked Questions</h2>
+        </div>
+
+        <details class="faq-item" open>
+          <summary>Does DePouch require an account or upload my habit logs?</summary>
+          <p>No. DePouch stores your onboarding answers, pouch events, routine contexts, and coping sessions locally on your device. No account is required, and we do not sell or transmit your personal habit logs to advertising platforms.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Why does DePouch show labeled nicotine content instead of absorbed nicotine?</summary>
+          <p>Actual nicotine absorption from oral pouches varies widely depending on brand formulation, pH, moisture, and hold duration. DePouch tracks pouch count and labeled mg separately so your numbers stay honest instead of estimating unverified biological absorption.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>What happens if I slip or miss a day of logging?</summary>
+          <p>DePouch distinguishes confirmed nicotine-free days from untracked days—missing logs never inflate streaks or savings. If you have a setback, your earlier progress and cumulative history remain intact, and optional setback reflection helps adjust your next steps.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>What is free vs. part of DePouch Pro?</summary>
+          <p>Core logging, editing, full history, savings tracking, manual taper targets, basic Habit Atlas, immediate Craving SOS, data export, and full deletion are free. DePouch Pro unlocks adaptive plan proposals, personalized Freedom Rehearsals, full Coping Playbook comparisons, Craving Radar, and intelligent reminders.</p>
+        </details>
+      </section>
+    </main>
 
     <footer>
-      <span>&copy; 2026 Puphr LLC</span>
-      <a href="/support/">Support</a>
-      <a href="/privacy/">Privacy Policy</a>
-      <a href="/privacy-choices/">Privacy Choices</a>
-      <a href="/terms/">Terms of Use</a>
+      <span>&copy; 2026 Puphr LLC &middot; <a href="mailto:austin@puphr.com">austin@puphr.com</a></span>
+      <div class="footer-links">
+        <a href="/guides/">Guides</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy Policy</a>
+        <a href="/privacy-choices/">Privacy Choices</a>
+        <a href="/terms/">Terms of Use</a>
+      </div>
     </footer>
   </div>
+
   <script>
-    const ppd = document.getElementById('ppd');
-    const mg = document.getElementById('mg');
-    const price = document.getElementById('price');
-    function update() {
-      const p = +ppd.value, m = +mg.value, c = +price.value;
-      document.getElementById('ppdVal').textContent = p;
-      document.getElementById('mgVal').textContent = m + ' mg';
-      document.getElementById('priceVal').textContent = '$' + c.toFixed(2);
-      const yearly = Math.round((p / 15) * c * 365);
-      document.getElementById('yearlyOut').textContent = '$' + yearly.toLocaleString() + '/yr';
-      document.getElementById('mgOut').textContent = (p * m) + ' mg/day';
-    }
-    [ppd, mg, price].forEach(el => el.addEventListener('input', update));
-    update();
+    (function () {
+      const CURRENCY_LOCALES = {
+        USD: 'en-US',
+        CAD: 'en-CA',
+        EUR: 'de-DE',
+        GBP: 'en-GB',
+        SEK: 'sv-SE',
+        NOK: 'nb-NO',
+        AUD: 'en-AU'
+      };
+
+      const ppdEl = document.getElementById('calc-ppd');
+      const mgEl = document.getElementById('calc-mg');
+      const ppcEl = document.getElementById('calc-ppc');
+      const priceEl = document.getElementById('calc-price');
+      const currEl = document.getElementById('calc-currency');
+
+      const mgButtons = document.querySelectorAll('[data-mg]');
+      const ppcButtons = document.querySelectorAll('[data-ppc]');
+
+      function fmtMoney(amount, currency) {
+        try {
+          return new Intl.NumberFormat(CURRENCY_LOCALES[currency] || 'en-US', {
+            style: 'currency',
+            currency: currency,
+            maximumFractionDigits: amount >= 100 ? 0 : 2
+          }).format(amount);
+        } catch (e) {
+          return currency + ' ' + amount.toFixed(0);
+        }
+      }
+
+      function syncButtonGroup(buttons, attr, val) {
+        buttons.forEach(function (btn) {
+          const match = Number(btn.getAttribute(attr)) === val;
+          btn.classList.toggle('active', match);
+          btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+        });
+      }
+
+      function clamp(num, min, max, fallback) {
+        if (!Number.isFinite(num)) return fallback;
+        return Math.min(max, Math.max(min, num));
+      }
+
+      function updateCalculator() {
+        const ppd = clamp(parseFloat(ppdEl.value), 1, 30, 8);
+        const mg = clamp(parseFloat(mgEl.value), 0.5, 50, 6);
+        const ppc = clamp(parseFloat(ppcEl.value), 1, 100, 15);
+        const price = clamp(parseFloat(priceEl.value), 0.1, 200, 6.5);
+        const currency = currEl.value || 'USD';
+
+        document.getElementById('calc-ppd-val').textContent = ppd + (ppd === 1 ? ' pouch' : ' pouches');
+        document.getElementById('calc-currency-val').textContent = currEl.options[currEl.selectedIndex].text.split(' — ')[0];
+
+        const cansPerDay = ppd / ppc;
+        const cansPerMonth = cansPerDay * 30;
+        const cansPerYear = cansPerDay * 365;
+
+        const monthlySpend = cansPerMonth * price;
+        const yearlySpend = cansPerYear * price;
+        const dailyMg = ppd * mg;
+        const weeklyMg = dailyMg * 7;
+
+        document.getElementById('out-yearly').textContent = fmtMoney(yearlySpend, currency);
+        document.getElementById('out-monthly').textContent = fmtMoney(monthlySpend, currency);
+        document.getElementById('out-cans-yr').textContent = Math.round(cansPerYear).toLocaleString() + ' cans';
+        document.getElementById('out-cans-mo').textContent = cansPerMonth.toFixed(1);
+        document.getElementById('out-mg-day').textContent = dailyMg.toFixed(1) + ' mg';
+        document.getElementById('out-mg-wk').textContent = weeklyMg.toFixed(1) + ' mg';
+
+        document.getElementById('plan-mg-ref').textContent = mg.toString();
+
+        syncButtonGroup(mgButtons, 'data-mg', mg);
+        syncButtonGroup(ppcButtons, 'data-ppc', ppc);
+        updatePlanPreview();
+      }
+
+      mgButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          mgEl.value = btn.getAttribute('data-mg');
+          updateCalculator();
+        });
+      });
+
+      ppcButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          ppcEl.value = btn.getAttribute('data-ppc');
+          updateCalculator();
+        });
+      });
+
+      [ppdEl, mgEl, ppcEl, priceEl, currEl].forEach(function (el) {
+        el.addEventListener('input', updateCalculator);
+        el.addEventListener('change', updateCalculator);
+      });
+
+      // Reduction-Plan Preview
+      const baselineEl = document.getElementById('plan-baseline');
+      const weeksEl = document.getElementById('plan-weeks');
+      const paceButtons = document.querySelectorAll('[data-pace]');
+      const tbody = document.getElementById('plan-tbody');
+      let currentPace = 'steady';
+
+      const PACE_EXPONENT = {
+        gentle: 0.72,
+        steady: 1.0,
+        ambitious: 1.38
+      };
+
+      function focusLabel(week, total, target) {
+        if (target === 0) return 'Nicotine-free target & routine maintenance';
+        if (week === 1) return 'Establish baseline & tag main routine triggers';
+        const ratio = week / total;
+        if (ratio <= 0.4) return 'Delay first morning pouch & log craving timing';
+        if (ratio <= 0.75) return 'Rehearse top routine trigger without a pouch';
+        return 'Trim final anchor pouches & strengthen Coping Playbook';
+      }
+
+      function updatePlanPreview() {
+        const baseline = clamp(parseInt(baselineEl.value, 10), 2, 30, 10);
+        const weeks = clamp(parseInt(weeksEl.value, 10), 3, 16, 8);
+        const mg = clamp(parseFloat(mgEl.value), 0.5, 50, 6);
+        const exp = PACE_EXPONENT[currentPace] || 1.0;
+
+        document.getElementById('plan-baseline-val').textContent = baseline + ' / day';
+        document.getElementById('plan-weeks-val').textContent = weeks + ' weeks';
+
+        const rows = [];
+        let prev = baseline;
+        for (let w = 1; w <= weeks; w++) {
+          let target;
+          if (w === weeks) {
+            target = 0;
+          } else {
+            const progress = w / weeks;
+            const raw = baseline * Math.pow(Math.max(0, 1 - progress), exp);
+            target = Math.min(prev, Math.max(1, Math.round(raw)));
+          }
+          prev = target;
+          const labeledMg = (target * mg).toFixed(1);
+          rows.push(
+            '<tr>' +
+              '<td><strong>Week ' + w + '</strong></td>' +
+              '<td>' + target + (target === 1 ? ' pouch' : ' pouches') + '</td>' +
+              '<td>' + labeledMg + ' mg</td>' +
+              '<td class="muted">' + focusLabel(w, weeks, target) + '</td>' +
+            '</tr>'
+          );
+        }
+        tbody.innerHTML = rows.join('');
+      }
+
+      paceButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          currentPace = btn.getAttribute('data-pace');
+          paceButtons.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          updatePlanPreview();
+        });
+      });
+
+      [baselineEl, weeksEl].forEach(function (el) {
+        el.addEventListener('input', updatePlanPreview);
+      });
+
+      // Craving Timer (Physiological Sigh: 2s inhale, 1s top-up, 5s exhale = 8s cycle)
+      const orbEl = document.getElementById('breath-orb');
+      const clockEl = document.getElementById('timer-clock');
+      const cueEl = document.getElementById('timer-cue');
+      const liveEl = document.getElementById('timer-live');
+      const toggleBtn = document.getElementById('timer-toggle');
+      const resetBtn = document.getElementById('timer-reset');
+      const durationButtons = document.querySelectorAll('[data-duration]');
+
+      let selectedDuration = 180;
+      let remaining = 180;
+      let elapsed = 0;
+      let intervalId = null;
+      let lastPhase = '';
+
+      function formatClock(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function currentBreathPhase(secElapsed) {
+        const mod = secElapsed % 8;
+        if (mod < 2) return { key: 'inhale1', text: 'Inhale gently (nose)' };
+        if (mod < 3) return { key: 'inhale2', text: 'Quick top-up inhale' };
+        return { key: 'exhale', text: 'Long slow exhale' };
+      }
+
+      function renderTimer() {
+        clockEl.textContent = formatClock(remaining);
+        if (intervalId) {
+          const phase = currentBreathPhase(elapsed);
+          orbEl.setAttribute('data-phase', phase.key);
+          cueEl.textContent = phase.text;
+          if (phase.key !== lastPhase) {
+            lastPhase = phase.key;
+            liveEl.textContent = phase.text + '. ' + formatClock(remaining) + ' remaining.';
+          }
+        }
+      }
+
+      function stopTimer(cueText, phaseKey) {
+        if (intervalId) {
+          clearInterval(intervalId);
+          intervalId = null;
+        }
+        toggleBtn.textContent = remaining === 0 ? 'Restart Timer' : 'Start Timer';
+        orbEl.setAttribute('data-phase', phaseKey || 'ready');
+        cueEl.textContent = cueText;
+        lastPhase = '';
+      }
+
+      function resetTimer() {
+        remaining = selectedDuration;
+        elapsed = 0;
+        stopTimer('Ready when you are', 'ready');
+        clockEl.textContent = formatClock(remaining);
+        liveEl.textContent = 'Timer set to ' + Math.round(selectedDuration / 60) + (selectedDuration === 60 ? ' minute.' : ' minutes.');
+      }
+
+      toggleBtn.addEventListener('click', function () {
+        if (intervalId) {
+          stopTimer('Paused — resume anytime', 'ready');
+          liveEl.textContent = 'Timer paused with ' + formatClock(remaining) + ' left.';
+          return;
+        }
+        if (remaining <= 0) {
+          remaining = selectedDuration;
+          elapsed = 0;
+        }
+        toggleBtn.textContent = 'Pause';
+        renderTimer();
+        intervalId = setInterval(function () {
+          elapsed += 1;
+          remaining = Math.max(0, remaining - 1);
+          if (remaining === 0) {
+            clockEl.textContent = '00:00';
+            stopTimer('Wave complete — check how you feel', 'ready');
+            liveEl.textContent = 'Delay timer complete. Notice if the urge intensity dropped.';
+            return;
+          }
+          renderTimer();
+        }, 1000);
+      });
+
+      resetBtn.addEventListener('click', resetTimer);
+
+      durationButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          selectedDuration = parseInt(btn.getAttribute('data-duration'), 10) || 180;
+          durationButtons.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          resetTimer();
+        });
+      });
+
+      updateCalculator();
+      resetTimer();
+    })();
   </script>
 </body>
 </html>

@@ -28,18 +28,19 @@ class DailyLog {
   }
 
   Map<String, dynamic> toJson() => {
-        'dateKey': dateKey,
-        'pouchesUsed': pouchesUsed,
-        'cravingsResisted': cravingsResisted,
-        'triggers': triggers,
-      };
+    'dateKey': dateKey,
+    'pouchesUsed': pouchesUsed,
+    'cravingsResisted': cravingsResisted,
+    'triggers': triggers,
+  };
 
   factory DailyLog.fromJson(Map<String, dynamic> json) {
     return DailyLog(
       dateKey: json['dateKey'] as String? ?? '',
       pouchesUsed: (json['pouchesUsed'] as num?)?.toInt() ?? 0,
       cravingsResisted: (json['cravingsResisted'] as num?)?.toInt() ?? 0,
-      triggers: (json['triggers'] as List<dynamic>?)
+      triggers:
+          (json['triggers'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],

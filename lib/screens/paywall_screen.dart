@@ -1,222 +1,330 @@
-import 'package:flutter/material.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../services/purchase_service.dart';
+import '../services/entitlement_service.dart';
 import '../theme/app_theme.dart';
 
+/// Truthful, contextual paywall powered by verified store/RevenueCat offers (S03.5).
+/// Zero hardcoded trial promises or fabricated discount percentages.
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({
     super.key,
-    required this.purchaseService,
-    required this.yearlySpendUsd,
+    required this.entitlementService,
+    required this.yearlyBaselineSpendText,
     required this.onContinueFree,
+    this.highlightedFeature,
   });
 
-  final PurchaseService purchaseService;
-  final double yearlySpendUsd;
+  final EntitlementService entitlementService;
+  final String yearlyBaselineSpendText;
   final VoidCallback onContinueFree;
+  final ProFeature? highlightedFeature;
 
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
 }
 
 class _PaywallScreenState extends State<PaywallScreen> {
-  String _selectedId = PurchaseService.annualProductId;
+  String? _selectedProductId;
+  bool _closedOnSuccess = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.entitlementService.addListener(_onEntitlementChanged);
+    _syncDefaultSelection();
+  }
+
+  @override
+  void dispose() {
+    widget.entitlementService.removeListener(_onEntitlementChanged);
+    super.dispose();
+  }
+
+  void _syncDefaultSelection() {
+    final offers = widget.entitlementService.offers;
+    if (offers.isEmpty) return;
+    if (_selectedProductId != null &&
+        offers.any((o) => o.productId == _selectedProductId)) {
+      return;
+    }
+    final annual = offers.where(
+      (o) => o.productId == EntitlementService.annualProductId,
+    );
+    _selectedProductId = annual.isNotEmpty
+        ? annual.first.productId
+        : offers.first.productId;
+  }
+
+  void _onEntitlementChanged() {
+    if (!mounted) return;
+    _syncDefaultSelection();
+    if (widget.entitlementService.isPro && !_closedOnSuccess) {
+      _closedOnSuccess = true;
+      widget.onContinueFree();
+      return;
+    }
+    setState(() {});
+  }
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final yearly = widget.yearlySpendUsd.round();
+    final ent = widget.entitlementService;
+    final offers = ent.offers;
+    final selectedOffer = offers.where(
+      (o) => o.productId == _selectedProductId,
+    );
+    final activeOffer = selectedOffer.isNotEmpty
+        ? selectedOffer.first
+        : (offers.isNotEmpty ? offers.first : null);
 
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.mintDim,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'DEPOUCH PRO',
-                      style: TextStyle(
-                        color: AppTheme.mint,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                      ),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.mintDim,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'DEPOUCH PRO',
+                    style: TextStyle(
+                      color: AppTheme.mint,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
                     ),
                   ),
-                  TextButton(
-                    onPressed: widget.onContinueFree,
-                    child: const Text(
-                      'Continue Free',
-                      style: TextStyle(color: AppTheme.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Reclaim \$$yearly/yr &\nProtect Your Gums',
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  height: 1.12,
-                  letterSpacing: -0.6,
-                  color: AppTheme.textPrimary,
                 ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Your personalized nicotine-pouch quit & taper system is ready.',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: AppTheme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              _BenefitRow(
-                icon: Icons.trending_down_rounded,
-                title: 'Adaptive Smart Taper Plan',
-                subtitle: 'Step down daily mg automatically with zero guesswork',
-              ),
-              const SizedBox(height: 12),
-              _BenefitRow(
-                icon: Icons.favorite_rounded,
-                title: '6-Stage Biological Recovery',
-                subtitle: 'Track gum blood flow, heart rate & dopamine rebound',
-              ),
-              const SizedBox(height: 12),
-              _BenefitRow(
-                icon: Icons.bolt_rounded,
-                title: 'Unlimited Craving SOS & Triggers',
-                subtitle: '60-second physiological sigh rescue + trigger analytics',
-              ),
-              const Spacer(),
-              ValueListenableBuilder<List<ProductDetails>>(
-                valueListenable: widget.purchaseService.products,
-                builder: (context, products, _) {
-                  final annual = products.where(
-                    (p) => p.id == PurchaseService.annualProductId,
-                  );
-                  final weekly = products.where(
-                    (p) => p.id == PurchaseService.weeklyProductId,
-                  );
-
-                  final annualPrice =
-                      annual.isNotEmpty ? annual.first.price : '\$29.99 / yr';
-                  final weeklyPrice =
-                      weekly.isNotEmpty ? weekly.first.price : '\$4.99 / wk';
-
-                  return Column(
-                    children: [
-                      _PlanTile(
-                        title: 'Annual Plan',
-                        subtitle: '3-day free trial • Save 88%',
-                        price: annualPrice,
-                        badge: 'BEST VALUE',
-                        selected:
-                            _selectedId == PurchaseService.annualProductId,
-                        onTap: () => setState(() {
-                          _selectedId = PurchaseService.annualProductId;
-                        }),
-                      ),
-                      const SizedBox(height: 10),
-                      _PlanTile(
-                        title: 'Weekly Plan',
-                        subtitle: 'Flexible week-to-week access',
-                        price: weeklyPrice,
-                        selected:
-                            _selectedId == PurchaseService.weeklyProductId,
-                        onTap: () => setState(() {
-                          _selectedId = PurchaseService.weeklyProductId;
-                        }),
-                      ),
-                      const SizedBox(height: 16),
-                      ValueListenableBuilder<bool>(
-                        valueListenable: widget.purchaseService.isBusy,
-                        builder: (context, busy, _) {
-                          return ElevatedButton(
-                            onPressed: busy
-                                ? null
-                                : () async {
-                                    final match = products
-                                        .where((p) => p.id == _selectedId)
-                                        .toList();
-                                    if (match.isNotEmpty) {
-                                      await widget.purchaseService
-                                          .buyProduct(match.first);
-                                    } else {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'StoreKit products are loading. You can continue free or try again.',
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                  },
-                            child: busy
-                                ? const SizedBox(
-                                    height: 22,
-                                    width: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      color: Colors.black,
-                                    ),
-                                  )
-                                : const Text('Start My Recovery Plan'),
-                          );
-                        },
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  TextButton(
-                    onPressed: widget.purchaseService.restorePurchases,
-                    child: const Text(
-                      'Restore Purchases',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ),
-                  const Text(
-                    '•',
+                TextButton(
+                  onPressed: widget.onContinueFree,
+                  child: const Text(
+                    'Continue Free',
                     style: TextStyle(color: AppTheme.textSecondary),
                   ),
-                  TextButton(
-                    onPressed: widget.onContinueFree,
-                    child: const Text(
-                      'Use Free Basic',
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              widget.highlightedFeature != null
+                  ? 'Unlock ${widget.highlightedFeature!.displayName}'
+                  : 'Quit the habit,\nnot just the pouch.',
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                height: 1.15,
+                letterSpacing: -0.5,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Based on your baseline (${widget.yearlyBaselineSpendText}/yr), '
+              'DePouch Pro helps you adapt your taper, rehearse tough routines, '
+              'and learn which coping strategies work for you.',
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 20),
+            const _BenefitRow(
+              icon: Icons.auto_graph_rounded,
+              title: 'Adaptive Reduction Planning',
+              subtitle: 'Explainable weekly proposals tuned to your actual adherence and cravings',
+            ),
+            const SizedBox(height: 12),
+            const _BenefitRow(
+              icon: Icons.hub_rounded,
+              title: 'Personalized Freedom Rehearsals',
+              subtitle: 'Targeted nicotine-free routine challenges that update your Habit Atlas',
+            ),
+            const SizedBox(height: 12),
+            const _BenefitRow(
+              icon: Icons.radar_rounded,
+              title: 'Craving Radar & Coping Playbook',
+              subtitle: 'Spot recurring high-risk windows and rank strategies by your real outcomes',
+            ),
+            const SizedBox(height: 12),
+            const _BenefitRow(
+              icon: Icons.notifications_active_outlined,
+              title: 'Anticipatory Routine Reminders',
+              subtitle: 'Discreet, quiet-hours-aware heads-up before your toughest daily routines',
+            ),
+            const SizedBox(height: 20),
+            if (offers.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppTheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Store subscription details are currently unavailable',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Core tracking, manual targets, basic Habit Atlas, Craving SOS, and data export are always free.',
+                      style: TextStyle(
+                        fontSize: 13,
                         color: AppTheme.textSecondary,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: ent.isBusy ? null : ent.loadOffers,
+                            child: const Text('Retry Loading Plans'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (final offer in offers) ...[
+                    _OfferTile(
+                      offer: offer,
+                      selected: activeOffer?.productId == offer.productId,
+                      onTap: () =>
+                          setState(() => _selectedProductId = offer.productId),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  const SizedBox(height: 8),
+                  ElevatedButton(
+                    onPressed: ent.isBusy || activeOffer == null
+                        ? null
+                        : () => ent.purchaseOffer(activeOffer),
+                    child: ent.isBusy
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.black,
+                            ),
+                          )
+                        : Text(
+                            activeOffer != null &&
+                                    activeOffer.isEligibleForIntroOffer &&
+                                    activeOffer.introductoryOfferLabel != null
+                                ? 'Continue (${activeOffer.introductoryOfferLabel})'
+                                : 'Continue with ${activeOffer?.localizedPrice ?? 'Pro'}',
+                          ),
                   ),
                 ],
               ),
+            if (ent.lastError != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                ent.lastError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.coral, fontSize: 13),
+              ),
             ],
-          ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: ent.isBusy ? null : ent.restorePurchases,
+                  child: const Text(
+                    'Restore Purchases',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+                const Text(
+                  '•',
+                  style: TextStyle(color: AppTheme.textSecondary),
+                ),
+                TextButton(
+                  onPressed: widget.onContinueFree,
+                  child: const Text(
+                    'Use Free Version',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              activeOffer != null
+                  ? 'Subscription (${activeOffer.localizedPrice}/${activeOffer.billingPeriodLabel}) '
+                        'automatically renews unless canceled at least 24 hours before the end of the current period. '
+                        '${activeOffer.isEligibleForIntroOffer && activeOffer.introductoryOfferLabel != null ? 'Eligible introductory offer (${activeOffer.introductoryOfferLabel}) converts to ${activeOffer.localizedPrice}/${activeOffer.billingPeriodLabel} unless canceled before it ends. ' : ''}'
+                        'Manage or cancel anytime in your App Store or Google Play account settings.'
+                  : 'Subscriptions automatically renew unless canceled in your store account settings at least 24 hours before renewal.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => _openUrl(
+                    'https://depouch.austintaylorodell.workers.dev/terms/',
+                  ),
+                  child: const Text(
+                    'Terms of Use',
+                    style: TextStyle(fontSize: 11, color: AppTheme.mint),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _openUrl(
+                    'https://depouch.austintaylorodell.workers.dev/privacy/',
+                  ),
+                  child: const Text(
+                    'Privacy Policy',
+                    style: TextStyle(fontSize: 11, color: AppTheme.mint),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -237,17 +345,18 @@ class _BenefitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 42,
-          height: 42,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
             color: AppTheme.mintDim,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: AppTheme.mint, size: 22),
+          child: Icon(icon, color: AppTheme.mint, size: 20),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,8 +364,8 @@ class _BenefitRow extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 15,
                   fontWeight: FontWeight.w700,
+                  fontSize: 14,
                   color: AppTheme.textPrimary,
                 ),
               ),
@@ -264,7 +373,8 @@ class _BenefitRow extends StatelessWidget {
               Text(
                 subtitle,
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 12.5,
+                  height: 1.35,
                   color: AppTheme.textSecondary,
                 ),
               ),
@@ -276,44 +386,38 @@ class _BenefitRow extends StatelessWidget {
   }
 }
 
-class _PlanTile extends StatelessWidget {
-  const _PlanTile({
-    required this.title,
-    required this.subtitle,
-    required this.price,
+class _OfferTile extends StatelessWidget {
+  const _OfferTile({
+    required this.offer,
     required this.selected,
     required this.onTap,
-    this.badge,
   });
 
-  final String title;
-  final String subtitle;
-  final String price;
+  final SubscriptionOffer offer;
   final bool selected;
   final VoidCallback onTap;
-  final String? badge;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(16),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: selected ? AppTheme.surfaceElevated : AppTheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? AppTheme.mint : AppTheme.border,
-            width: selected ? 2 : 1,
+            width: selected ? 1.8 : 1,
           ),
         ),
         child: Row(
           children: [
             Icon(
               selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
               color: selected ? AppTheme.mint : AppTheme.textSecondary,
             ),
             const SizedBox(width: 12),
@@ -321,55 +425,37 @@ class _PlanTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      if (badge != null) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.mint,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            badge!,
-                            style: const TextStyle(
-                              color: Colors.black,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 2),
                   Text(
-                    subtitle,
+                    offer.title,
                     style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
+                  if (offer.isEligibleForIntroOffer &&
+                      offer.introductoryOfferLabel != null)
+                    Text(
+                      offer.introductoryOfferLabel!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.mint,
+                      ),
+                    )
+                  else
+                    Text(
+                      'Billed per ${offer.billingPeriodLabel}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
                 ],
               ),
             ),
             Text(
-              price,
+              '${offer.localizedPrice}/${offer.billingPeriodLabel}',
               style: const TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 15,
                 color: AppTheme.textPrimary,
               ),
             ),

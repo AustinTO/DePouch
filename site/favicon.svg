@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DePouch icon">
+  <rect width="64" height="64" rx="16" fill="#0d151d"/>
+  <rect x="3" y="3" width="58" height="58" rx="13" fill="none" stroke="#2ee59d" stroke-width="2.5"/>
+  <path d="M21 18h11c9.5 0 15 5.4 15 14s-5.5 14-15 14H21V18zm8 7v14h3c5 0 7.5-2.6 7.5-7s-2.5-7-7.5-7h-3z" fill="#2ee59d"/>
+</svg>

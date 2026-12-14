@@ -6,9 +6,9 @@ enum QuitGoalMode {
   coldTurkey;
 
   String get label => switch (this) {
-        QuitGoalMode.smartTaper => 'Smart Taper',
-        QuitGoalMode.coldTurkey => 'Cold Turkey',
-      };
+    QuitGoalMode.smartTaper => 'Smart Taper',
+    QuitGoalMode.coldTurkey => 'Cold Turkey',
+  };
 }
 
 /// Emotional/health motivation selected during onboarding.
@@ -79,16 +79,16 @@ class PouchProfile {
   }
 
   Map<String, dynamic> toJson() => {
-        'pouchesPerDay': pouchesPerDay,
-        'mgPerPouch': mgPerPouch,
-        'canPriceUsd': canPriceUsd,
-        'pouchesPerCan': pouchesPerCan,
-        'goalMode': goalMode.name,
-        'taperWeeks': taperWeeks,
-        'startDate': startDate.toIso8601String(),
-        'primaryReason': primaryReason.name,
-        'isPro': isPro,
-      };
+    'pouchesPerDay': pouchesPerDay,
+    'mgPerPouch': mgPerPouch,
+    'canPriceUsd': canPriceUsd,
+    'pouchesPerCan': pouchesPerCan,
+    'goalMode': goalMode.name,
+    'taperWeeks': taperWeeks,
+    'startDate': startDate.toIso8601String(),
+    'primaryReason': primaryReason.name,
+    'isPro': isPro,
+  };
 
   factory PouchProfile.fromJson(Map<String, dynamic> json) {
     return PouchProfile(
@@ -101,7 +101,8 @@ class PouchProfile {
         orElse: () => QuitGoalMode.smartTaper,
       ),
       taperWeeks: (json['taperWeeks'] as num?)?.toInt() ?? 4,
-      startDate: DateTime.tryParse(json['startDate'] as String? ?? '') ??
+      startDate:
+          DateTime.tryParse(json['startDate'] as String? ?? '') ??
           DateTime.now(),
       primaryReason: QuitReason.values.firstWhere(
         (r) => r.name == json['primaryReason'],

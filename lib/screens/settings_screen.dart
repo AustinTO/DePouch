@@ -1,0 +1,430 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../models/product_profile.dart';
+import '../state/app_controller.dart';
+import '../theme/app_theme.dart';
+
+/// Settings screen: subscription status, custom product profiles, reminders &
+/// quiet hours, versioned JSON export/import, confirmed reset, and privacy/sources
+/// (S01.10, S02.3, S02.9, S03, S07.5, S07.6).
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({
+    super.key,
+    required this.controller,
+    required this.onOpenPaywall,
+  });
+
+  final AppController controller;
+  final VoidCallback onOpenPaywall;
+
+  void _showAddProductDialog(BuildContext context) {
+    final nameCtrl = TextEditingController();
+    final mgCtrl = TextEditingController(text: '3');
+    final canSizeCtrl = TextEditingController(text: '15');
+    final priceCtrl = TextEditingController(text: '6.50');
+    var makeDefault = false;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppTheme.surface,
+          title: const Text('Add Product Profile'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Product name (e.g. Mint 3mg)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: mgCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Labeled mg per pouch (decimals OK)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: canSizeCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Pouches per can',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(labelText: 'Price per can'),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: makeDefault,
+                  title: const Text('Set as 1-tap default'),
+                  onChanged: (v) => setLocal(() => makeDefault = v ?? false),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final mg = double.tryParse(mgCtrl.text.trim()) ?? 3.0;
+                final perCan = int.tryParse(canSizeCtrl.text.trim()) ?? 15;
+                final price = double.tryParse(priceCtrl.text.trim()) ?? 6.5;
+                final nowUtc = DateTime.now().toUtc();
+                final name = nameCtrl.text.trim().isEmpty
+                    ? '$mg mg Pouch'
+                    : nameCtrl.text.trim();
+                await controller.saveProduct(
+                  ProductProfile(
+                    id: 'prod_${nowUtc.microsecondsSinceEpoch}',
+                    name: name,
+                    mgPerPouch: mg.clamp(0.1, 50.0),
+                    pouchesPerCan: perCan.clamp(1, 100),
+                    canPrice: price.clamp(0.0, 500.0),
+                    currencyCode: controller.profile?.currencyCode ?? 'USD',
+                    isDefault: makeDefault,
+                    createdAtUtc: nowUtc,
+                    updatedAtUtc: nowUtc,
+                  ),
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Save Product'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportJson(BuildContext context) async {
+    final jsonText = await controller.exportBackupJson();
+    await Clipboard.setData(ClipboardData(text: jsonText));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Versioned JSON backup copied to clipboard. Store it privately — it contains your personal logs.',
+        ),
+      ),
+    );
+  }
+
+  void _showImportDialog(BuildContext context) {
+    final ctrl = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        title: const Text('Import JSON Backup'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Importing a valid backup replaces current local data. If validation fails, your existing data is preserved safely.',
+              style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'Paste DePouch backup JSON',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final result = await controller.importBackupJson(ctrl.text);
+              if (!ctx.mounted) return;
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    result.success
+                        ? 'Imported ${result.eventsImported} events and ${result.productsImported} products.'
+                        : (result.error ?? 'Import failed.'),
+                  ),
+                ),
+              );
+            },
+            child: const Text('Validate & Import'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmReset(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        title: const Text('Delete All Local Data?'),
+        content: const Text(
+          'This permanently deletes your local profile, logs, Habit Atlas, rehearsals, and coping history from this device. Export a backup first if you want a copy.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.coral),
+            onPressed: () async {
+              await controller.resetAllData();
+              if (ctx.mounted) {
+                Navigator.of(ctx).pop();
+                Navigator.of(context).pop();
+              }
+            },
+            child: const Text('Delete Everything'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([controller, controller.entitlements]),
+      builder: (context, _) {
+        final profile = controller.profile;
+        final ent = controller.entitlements;
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Settings')),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            children: [
+              // Subscription
+              const Text(
+                'Subscription',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  title: Text(
+                    ent.isPro ? 'DePouch Pro Active' : 'DePouch Free',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    'Status: ${ent.snapshot.status.name} (${ent.snapshot.source})',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                  trailing: TextButton(
+                    onPressed: ent.isPro ? ent.restorePurchases : onOpenPaywall,
+                    child: Text(ent.isPro ? 'Refresh' : 'Upgrade'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Products
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Product Profiles',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  TextButton(
+                    onPressed: () => _showAddProductDialog(context),
+                    child: const Text('+ Add Product'),
+                  ),
+                ],
+              ),
+              for (final prod in controller.products)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      title: Text(
+                        '${prod.name} (${prod.formattedMg})',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        '${prod.pouchesPerCan}/can • ${prod.currencyCode} ${prod.canPrice.toStringAsFixed(2)}',
+                        style: const TextStyle(color: AppTheme.textSecondary),
+                      ),
+                      trailing: prod.isDefault
+                          ? const Chip(label: Text('Default'))
+                          : TextButton(
+                              onPressed: () => controller.saveProduct(
+                                prod.copyWith(
+                                  isDefault: true,
+                                  updatedAtUtc: DateTime.now().toUtc(),
+                                ),
+                              ),
+                              child: const Text('Make Default'),
+                            ),
+                    ),
+                  ),
+                ),
+
+              // Reminders
+              if (profile != null) ...[
+                const SizedBox(height: 18),
+                const Text(
+                  'Reminders & Quiet Hours',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        title: const Text('Enable local reminders'),
+                        subtitle: const Text(
+                          'Evening check-in, weekly review & optional routine prep',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        value: profile.notificationsEnabled,
+                        activeThumbColor: AppTheme.mint,
+                        onChanged: (v) async {
+                          if (v) {
+                            await controller.notifications.requestPermission();
+                          }
+                          await controller.updateProfile(
+                            profile.copyWith(
+                              notificationsEnabled: v,
+                              updatedAtUtc: DateTime.now().toUtc(),
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        title: const Text('Discreet notification wording'),
+                        subtitle: const Text(
+                          'Hides nicotine/pouch terms on lock screen previews',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        value: profile.discreetNotifications,
+                        activeThumbColor: AppTheme.mint,
+                        onChanged: (v) => controller.updateProfile(
+                          profile.copyWith(
+                            discreetNotifications: v,
+                            updatedAtUtc: DateTime.now().toUtc(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              // Data ownership
+              const SizedBox(height: 18),
+              const Text(
+                'Data & Privacy',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.download_rounded),
+                      title: const Text('Export JSON Backup (Free)'),
+                      subtitle: const Text(
+                        'Copy full versioned backup of your local SQLite data',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                      onTap: () => _exportJson(context),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.upload_rounded),
+                      title: const Text('Import JSON Backup'),
+                      onTap: () => _showImportDialog(context),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.delete_forever_rounded,
+                        color: AppTheme.coral,
+                      ),
+                      title: const Text(
+                        'Delete All Local Data',
+                        style: TextStyle(color: AppTheme.coral),
+                      ),
+                      onTap: () => _confirmReset(context),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: const Text('Privacy Policy'),
+                      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                      onTap: () => launchUrl(
+                        Uri.parse(
+                          'https://depouch.austintaylorodell.workers.dev/privacy/',
+                        ),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: const Text('Support & Feedback'),
+                      subtitle: const Text('austin@puphr.com'),
+                      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                      onTap: () => launchUrl(
+                        Uri.parse(
+                          'https://depouch.austintaylorodell.workers.dev/support/',
+                        ),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

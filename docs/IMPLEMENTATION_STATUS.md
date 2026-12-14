@@ -1,0 +1,98 @@
+# DePouch — Implementation Status Ledger
+
+**Audited Baseline Commit:** `3f67efd54725d5a0da4f3c7c9c467cf6ac3690c4` (2026-12-14)
+**Application Identifier:** `com.puphr.depouch`
+**Apple App Store ID:** `6846341479` (verified via `asc apps list`)
+**Codemagic App ID:** `6b1ce7d4763a12f7307c5e39` (linked to `AustinTO/DePouch.git`)
+**Cloudflare Worker:** `depouch` -> `https://depouch.austintaylorodell.workers.dev/` (Version `3747ecca-04df-4585-a4ad-a73e068fd821`, verified HTTP 200 across all 11 routes including guides, sitemap, robots)
+**Rive / Freedom Worlds:** Excluded (0 Rive dependencies, native Flutter UI only)
+
+---
+
+## Verification Summary (Latest Run)
+- `dart format lib test`: **40 files formatted, 0 issues**
+- `flutter analyze`: **No issues found! (0 issues)**
+- `flutter test`: **28/28 tests passed**
+  - `test/s01_data_foundation_test.dart` (6 tests: idempotent legacy migration with null timestamps, mixed-strength snapshots & restart persistence, missing days vs confirmed zero days, monotonic taper targets & DST calendar math, versioned JSON export/import & malformed rollback)
+  - `test/taper_engine_test.dart` (3 tests: monotonic taper, cold turkey, honest savings/streaks)
+  - `test/s03_entitlement_test.dart` (2 tests: verified entitlement purchase/expiry/revocation + 72h bounded offline cache, notification quiet hours/cap/discreet copy/driving safety)
+  - `test/s04_s05_s06_services_test.dart` (15 tests: adaptive planner thresholds/proposals/immutability, Habit Atlas progression/everReclaimed/rehearsal selection, Coping Playbook Laplace smoothing/sample limitations, Craving Radar use vs craving separation, deterministic DemoFixtures)
+  - `test/widget_test.dart` (2 end-to-end widget tests: fresh install -> 4-step onboarding -> 1-tap log -> undo -> free SOS + driving-safe mode -> 4 tabs -> Settings; 1.5x large text scale on 360×680 compact phone & 840×1100 tablet with 0 layout overflows)
+
+---
+
+## Sprint Ledger
+
+### Sprint S00 — Baseline audit and release infrastructure
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S00.1 Repo & commit audit | Verified | Main | Audited `3f67efd54725d5a0da4f3c7c9c467cf6ac3690c4`. |
+| S00.2 Toolchain, analyze, test, build | Verified (local) | Main | Flutter 3.50.1 / Dart 3.14.0. Migrated to `package:material_ui/material_ui.dart`. `flutter analyze` 0 issues; `flutter test` 28/28 passed. Note: local Gradle daemon OOM-killed in sandbox; CI handles release builds. |
+| S00.3 Codemagic CI & signing audit | Verified | Main | `codemagic.yaml` verified (`ios-release`, Xcode `26.2`, `depouch_signing`, Build `6b1cebfe418497bce71def98` succeeded). |
+| S00.4 ASC & Play registration audit | Verified (ASC) / Blocked (Play) | Main | ASC `6846341479`, Build 7 VALID, v1.0 `REJECTED`, Group `22695117` (`com.puphr.depouch.pro.annual` & `.weekly` `READY_TO_SUBMIT`). Play Console registration requires operator setup. |
+| S00.5 Android release signing fix | Verified (guard) / Blocked (keystore) | Main | Added Puphr `key.properties` guard in `android/app/build.gradle.kts`, `android/key.properties.example`, `.gitignore`. Requires operator to generate `puphr-depouch-upload.jks`. |
+| S00.6 Cloudflare Worker & URLs | Verified | Main | Deployed & verified HTTP 200 on all routes. |
+| S00.7 Puphr reusable patterns | Verified | Main | Reused Puphr Android signing guard, `purchases_flutter`, `flutter_local_notifications`, SQLite patterns. |
+| S00.8 Competitive matrix | Verified | Subagent (`42c15bfd`) | Created `docs/COMPETITIVE_MATRIX.md` (audited 2026-12-14). |
+
+### Sprint S01 — Data foundation and correctness
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S01.1–S01.5 SQLite schema, snapshots, migration, atomic CRUD, day statuses | Verified | Main | Implemented `lib/data/app_database.dart`, `lib/data/depouch_repository.dart`, `lib/models/*.dart`. Verified by `test/s01_data_foundation_test.dart`. |
+| S01.6–S01.10 Metrics engine, DST/midnight, monotonic taper, milestones, export/import/reset | Verified | Main | Implemented `lib/services/metrics_engine.dart` & updated `lib/services/taper_engine.dart`. Removed arbitrary dependence scores & fake healing percentages. |
+
+### Sprint S02 — Competitive core experience
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S02.1–S02.9 4-tab shell, Today, History/Progress, Plan, Habits, SOS, Onboarding, Reminders | Verified | Main | Implemented `lib/state/app_controller.dart`, `lib/screens/{main_shell,today_tab,plan_tab,habits_tab,progress_tab,settings_screen,onboarding_screen,sos_sheet}.dart`, `lib/services/notification_service.dart`. Verified by `test/widget_test.dart` & `test/s03_entitlement_test.dart`. |
+
+### Sprint S03 — Production monetization
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S03.1–S03.6, S03.8 EntitlementService, FeatureAccessPolicy, truthful Paywall, privacy | Verified (code & unit tests) | Main | Implemented `lib/services/entitlement_service.dart` (RevenueCat `purchases_flutter` via `--dart-define` + 72h bounded offline cache, never local boolean authority) and truthful `lib/screens/paywall_screen.dart`. Preserves `.annual` & `.weekly` IDs. |
+| S03.7 Sandbox / real-device purchase QA | Blocked (external) | Operator | Requires DePouch-specific RevenueCat public SDK keys (`REVENUECAT_IOS_KEY` / `REVENUECAT_ANDROID_KEY`) and physical iOS/Android test devices. |
+
+### Sprint S04 — Adaptive reduction planning
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S04.1–S04.5 AdaptivePlannerService & PlanTab integration | Verified | Subagent (`12baf8d8`) + Main | Implemented `lib/services/adaptive_planner_service.dart` & integrated into `PlanTab` and `AppController`. Verified by `test/s04_s05_s06_services_test.dart`. |
+
+### Sprint S05 — Habit Atlas and Freedom Rehearsals
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S05.1–S05.8 HabitAtlasService, native Flutter Atlas canvas + list view, Freedom Rehearsals | Verified | Subagent (`12baf8d8`) + Main | Implemented `lib/services/habit_atlas_service.dart`, `lib/widgets/habit_atlas_canvas.dart`, integrated in `HabitsTab` & `TodayTab`. No Rive. |
+
+### Sprint S06 — Craving intelligence, radar and setback support
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S06.1–S06.7 Coping Playbook, Strategy Recommendations, Craving Radar, Setback Reflection | Verified | Subagent (`12baf8d8`) + Main | Implemented `lib/services/craving_intelligence_service.dart`, `lib/screens/setback_sheet.dart`, expanded `SosSheet` & `HabitsTab`. Verified by `test/s04_s05_s06_services_test.dart`. |
+
+### Sprint S07 — Polish, convenience and privacy
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S07.1–S07.3, S07.5–S07.7 Visual polish, accessibility/overflow fixes, privacy, sources, DemoFixtures | Verified | Main + Subagent (`12baf8d8`) | Fixed 360px 1.5x text scale & 840px tablet layout overflows; added `DemoFixtures`. |
+| S07.4 Home-screen widget & S07.5 Biometric lock | Deferred (P1) | Main | Documented deferral: native iOS WidgetKit / Android Glance extensions require dedicated Xcode extension targets & provisioning profiles; optional `local_auth` lock deferred to v1.1. Not advertised in store/web copy. |
+
+### Sprint S08 — Release candidate QA
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S08.1–S08.2, S08.6–S08.7 Automated unit/widget/a11y suite & claims/privacy audit | Verified | Main | `dart format`, `flutter analyze` (0 issues), `flutter test` (28/28 passed). |
+| S08.3–S08.5 Physical-device QA, signed CI IPA/AAB, TestFlight & Sandbox revalidation | Blocked (external) | Operator | 0 physical devices attached (`adb devices` empty); Codemagic release trigger and RevenueCat keys require operator authorization/secrets. |
+
+### Sprint S09 — Marketing assets, ASO and website
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S09.1–S09.2 ASO metadata & storyboard | Verified | Subagent (`315cae60`) | Created `docs/ASO_METADATA.md` (verified character limits, compliant copy). |
+| S09.4–S09.7 Website upgrade & live Cloudflare deploy | Verified | Subagent (`315cae60`) + Main | Deployed Version `3747ecca-04df-4585-a4ad-a73e068fd821` to `https://depouch.austintaylorodell.workers.dev/`. All 11 routes returned HTTP 200. |
+| S09.3 Final device screenshots | Blocked (external) | Operator | Requires running verified release candidate on iOS/Android devices/simulators (macOS/physical device). |
+
+### Sprint S10 — Store submission and release verification
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S10.3 App Review notes | Verified | Main | Created `docs/APP_REVIEW_NOTES.md`. |
+| S10.1–S10.2, S10.4–S10.7 Live ASC & Play submission | Blocked (external) | Operator | Requires authorized Codemagic signed IPA build + RevenueCat keys + physical QA/screenshots + Android upload keystore/Play Console setup before submitting. |
+
+### Sprint S11 — First paying customers and measurement
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S11.1–S11.6 Acquisition plan, capped Apple Ads proposal, privacy-safe funnel | Verified (prepared) / Blocked (activation) | Main | Created `docs/ACQUISITION_PLAN.md`. Paid ads are NOT activated without explicit operator authorization. |

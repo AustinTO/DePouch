@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'models/daily_log.dart';
-import 'models/pouch_profile.dart';
-import 'screens/home_screen.dart';
+import 'data/app_database.dart';
+import 'data/depouch_repository.dart';
+import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/paywall_screen.dart';
-import 'services/purchase_service.dart';
-import 'services/storage_service.dart';
+import 'services/entitlement_service.dart';
+import 'services/notification_service.dart';
+import 'state/app_controller.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -15,53 +16,47 @@ void main() {
 }
 
 class DePouchApp extends StatefulWidget {
-  const DePouchApp({super.key});
+  const DePouchApp({super.key, this.controllerOverride});
+
+  /// Injectable controller for deterministic widget & integration tests.
+  final AppController? controllerOverride;
 
   @override
   State<DePouchApp> createState() => _DePouchAppState();
 }
 
 class _DePouchAppState extends State<DePouchApp> {
-  final StorageService _storage = StorageService();
-  final PurchaseService _purchases = PurchaseService();
-
-  bool _loading = true;
-  bool _showPaywallAfterOnboarding = false;
-  PouchProfile? _profile;
-  List<DailyLog> _logs = const [];
+  late final AppController _controller;
+  late final bool _ownsController;
+  bool _showOptionalPaywallAfterOnboarding = false;
 
   @override
   void initState() {
     super.initState();
-    _bootstrap();
-  }
-
-  Future<void> _bootstrap() async {
-    final profile = await _storage.loadProfile();
-    final logs = await _storage.loadLogs();
-    await _purchases.initialize(initialIsPro: profile?.isPro ?? false);
-    _purchases.isPro.addListener(_syncProFlag);
-    if (!mounted) return;
-    setState(() {
-      _profile = profile;
-      _logs = logs;
-      _loading = false;
-    });
-  }
-
-  void _syncProFlag() {
-    final current = _profile;
-    if (current != null && current.isPro != _purchases.isPro.value) {
-      final updated = current.copyWith(isPro: _purchases.isPro.value);
-      _profile = updated;
-      _storage.saveProfile(updated);
+    if (widget.controllerOverride != null) {
+      _controller = widget.controllerOverride!;
+      _ownsController = false;
+    } else {
+      final db = AppDatabase();
+      final repo = DePouchRepository(db);
+      final entitlements = EntitlementService();
+      final notifications = NotificationService();
+      _controller = AppController(
+        repository: repo,
+        entitlements: entitlements,
+        notifications: notifications,
+      );
+      _ownsController = true;
+      _controller.initialize();
     }
   }
 
   @override
   void dispose() {
-    _purchases.isPro.removeListener(_syncProFlag);
-    _purchases.dispose();
+    if (_ownsController) {
+      _controller.entitlements.dispose();
+      _controller.dispose();
+    }
     super.dispose();
   }
 
@@ -71,64 +66,52 @@ class _DePouchAppState extends State<DePouchApp> {
       title: 'DePouch',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      home: _buildRoot(),
-    );
-  }
+      home: ListenableBuilder(
+        listenable: Listenable.merge([_controller, _controller.entitlements]),
+        builder: (context, _) {
+          if (_controller.loading) {
+            return const Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(color: AppTheme.mint),
+              ),
+            );
+          }
 
-  Widget _buildRoot() {
-    if (_loading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppTheme.mint),
-        ),
-      );
-    }
+          final profile = _controller.profile;
+          if (profile == null) {
+            return OnboardingScreen(
+              onCompleted: (result) async {
+                await _controller.completeOnboarding(
+                  profile: result.profile,
+                  defaultProductName: result.defaultProductName,
+                  selectedRoutineIds: result.selectedRoutineIds,
+                );
+                if (mounted) {
+                  setState(() {
+                    _showOptionalPaywallAfterOnboarding =
+                        !_controller.entitlements.isPro &&
+                        _controller.entitlements.offers.isNotEmpty;
+                  });
+                }
+              },
+            );
+          }
 
-    final profile = _profile;
-    if (profile == null) {
-      return OnboardingScreen(
-        onCompleted: (newProfile) async {
-          await _storage.saveProfile(newProfile);
-          if (!mounted) return;
-          setState(() {
-            _profile = newProfile;
-            _showPaywallAfterOnboarding = true;
-          });
+          if (_showOptionalPaywallAfterOnboarding &&
+              !_controller.entitlements.isPro) {
+            return PaywallScreen(
+              entitlementService: _controller.entitlements,
+              yearlyBaselineSpendText:
+                  '${profile.currencySymbol}${profile.baselineYearlySpend.round()}',
+              onContinueFree: () {
+                setState(() => _showOptionalPaywallAfterOnboarding = false);
+              },
+            );
+          }
+
+          return MainShell(controller: _controller);
         },
-      );
-    }
-
-    if (_showPaywallAfterOnboarding && !profile.isPro) {
-      return PaywallScreen(
-        purchaseService: _purchases,
-        yearlySpendUsd: profile.yearlySpendUsd,
-        onContinueFree: () {
-          setState(() => _showPaywallAfterOnboarding = false);
-        },
-      );
-    }
-
-    return HomeScreen(
-      profile: profile,
-      logs: _logs,
-      purchaseService: _purchases,
-      onUpdateProfile: (updated) async {
-        await _storage.saveProfile(updated);
-        if (mounted) setState(() => _profile = updated);
-      },
-      onUpdateLogs: (updated) async {
-        await _storage.saveLogs(updated);
-        if (mounted) setState(() => _logs = updated);
-      },
-      onResetAll: () async {
-        await _storage.clearAll();
-        if (!mounted) return;
-        setState(() {
-          _profile = null;
-          _logs = const [];
-          _showPaywallAfterOnboarding = false;
-        });
-      },
+      ),
     );
   }
 }

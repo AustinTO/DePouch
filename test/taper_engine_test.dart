@@ -15,8 +15,8 @@ void main() {
     primaryReason: QuitReason.gumHealth,
   );
 
-  test('smart taper budget steps down to zero', () {
-    expect(TaperEngine.dailyBudgetForDay(baseProfile, 0), 9);
+  test('smart taper budget steps down monotonically to zero', () {
+    expect(TaperEngine.dailyBudgetForDay(baseProfile, 0), 10);
     expect(TaperEngine.dailyBudgetForDay(baseProfile, 14), 5);
     expect(TaperEngine.dailyBudgetForDay(baseProfile, 28), 0);
   });

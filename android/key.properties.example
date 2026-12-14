@@ -1,0 +1,6 @@
+# Copy this file to android/key.properties and populate with the DePouch upload keystore.
+# Never commit android/key.properties or any .jks/.keystore file.
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=depouch-upload
+storeFile=/home/austin/.android-keystores/puphr-depouch-upload.jks
