@@ -111,7 +111,10 @@ abstract class BillingGateway {
 /// Never sends behavioral, craving, or routine data to RevenueCat.
 class RevenueCatBillingGateway implements BillingGateway {
   RevenueCatBillingGateway({
-    this.iosApiKey = const String.fromEnvironment('REVENUECAT_IOS_KEY'),
+    this.iosApiKey = const String.fromEnvironment(
+      'REVENUECAT_IOS_KEY',
+      defaultValue: 'appl_nfWLToBjLDbzixuRrsiUdncEFbY',
+    ),
     this.androidApiKey = const String.fromEnvironment('REVENUECAT_ANDROID_KEY'),
     this.entitlementId = 'pro',
   });

@@ -15,6 +15,8 @@ workflows:
     environment:
       groups:
         - depouch_signing
+      vars:
+        REVENUECAT_IOS_KEY: appl_nfWLToBjLDbzixuRrsiUdncEFbY
       flutter: stable
       xcode: "26.2"
       cocoapods: default
@@ -48,6 +50,7 @@ workflows:
           flutter build ipa --release \
             --build-name=1.0.0 \
             --build-number=${BUILD_NUMBER:-1} \
+            --dart-define=REVENUECAT_IOS_KEY=$REVENUECAT_IOS_KEY \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa

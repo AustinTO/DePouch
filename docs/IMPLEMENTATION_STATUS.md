@@ -49,8 +49,8 @@
 ### Sprint S03 — Production monetization
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
-| S03.1–S03.6, S03.8 EntitlementService, FeatureAccessPolicy, truthful Paywall, privacy | Verified (code & unit tests) | Main | Implemented `lib/services/entitlement_service.dart` (RevenueCat `purchases_flutter` via `--dart-define` + 72h bounded offline cache, never local boolean authority) and truthful `lib/screens/paywall_screen.dart`. Preserves `.annual` & `.weekly` IDs. |
-| S03.7 Sandbox / real-device purchase QA | Blocked (external) | Operator | Requires DePouch-specific RevenueCat public SDK keys (`REVENUECAT_IOS_KEY` / `REVENUECAT_ANDROID_KEY`) and physical iOS/Android test devices. |
+| S03.1–S03.6, S03.8 EntitlementService, FeatureAccessPolicy, truthful Paywall, RevenueCat catalog, privacy | Verified | Main | Created RevenueCat project `DePouch` (`d3127680`), App Store app `app311901d1e8` (`com.puphr.depouch`) with validated IAP key (`Y9N8UGL2PA`) & ASC API key (`P2KWR28358`). Public iOS SDK key `appl_nfWLToBjLDbzixuRrsiUdncEFbY` wired in `codemagic.yaml` & `EntitlementService`. Imported `com.puphr.depouch.pro.annual` (`prode4e3e49ce9`) & `.weekly` (`prodda0c6db201`), attached to entitlement `pro` (`entl30cd6d7266`) and default offering `default` (`ofrng65acd33670`, `$rc_annual` & `$rc_weekly`). |
+| S03.7 Sandbox / real-device purchase QA | Blocked (external) | Operator | Requires signed iOS/Android build installed on a physical device or TestFlight sandbox tester. |
 
 ### Sprint S04 — Adaptive reduction planning
 | Item | Status | Owner | Evidence / Notes |
