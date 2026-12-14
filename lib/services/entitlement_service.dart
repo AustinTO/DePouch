@@ -115,7 +115,10 @@ class RevenueCatBillingGateway implements BillingGateway {
       'REVENUECAT_IOS_KEY',
       defaultValue: 'appl_nfWLToBjLDbzixuRrsiUdncEFbY',
     ),
-    this.androidApiKey = const String.fromEnvironment('REVENUECAT_ANDROID_KEY'),
+    this.androidApiKey = const String.fromEnvironment(
+      'REVENUECAT_ANDROID_KEY',
+      defaultValue: 'goog_CdOdRVjhcLgKmuxlhNEBbZklxYc',
+    ),
     this.entitlementId = 'pro',
   });
 

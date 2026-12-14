@@ -17,6 +17,7 @@ workflows:
         - depouch_signing
       vars:
         REVENUECAT_IOS_KEY: appl_nfWLToBjLDbzixuRrsiUdncEFbY
+        REVENUECAT_ANDROID_KEY: goog_CdOdRVjhcLgKmuxlhNEBbZklxYc
       flutter: stable
       xcode: "26.2"
       cocoapods: default
