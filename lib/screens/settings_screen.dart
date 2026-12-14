@@ -401,7 +401,7 @@ class SettingsScreen extends StatelessWidget {
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                       onTap: () => launchUrl(
                         Uri.parse(
-                          'https://depouch.austintaylorodell.workers.dev/privacy/',
+                          'https://depouch.app.puphr.com/privacy/',
                         ),
                         mode: LaunchMode.externalApplication,
                       ),
@@ -413,7 +413,7 @@ class SettingsScreen extends StatelessWidget {
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                       onTap: () => launchUrl(
                         Uri.parse(
-                          'https://depouch.austintaylorodell.workers.dev/support/',
+                          'https://depouch.app.puphr.com/support/',
                         ),
                         mode: LaunchMode.externalApplication,
                       ),

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://depouch.austintaylorodell.workers.dev/sitemap.xml
+Sitemap: https://depouch.app.puphr.com/sitemap.xml

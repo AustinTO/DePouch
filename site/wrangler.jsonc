@@ -2,6 +2,12 @@
   "name": "depouch",
   "main": "worker.js",
   "compatibility_date": "2026-12-12",
+  "routes": [
+    {
+      "pattern": "depouch.app.puphr.com",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./",
     "binding": "ASSETS",

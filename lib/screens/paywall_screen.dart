@@ -306,7 +306,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               children: [
                 TextButton(
                   onPressed: () => _openUrl(
-                    'https://depouch.austintaylorodell.workers.dev/terms/',
+                    'https://depouch.app.puphr.com/terms/',
                   ),
                   child: const Text(
                     'Terms of Use',
@@ -315,7 +315,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 ),
                 TextButton(
                   onPressed: () => _openUrl(
-                    'https://depouch.austintaylorodell.workers.dev/privacy/',
+                    'https://depouch.app.puphr.com/privacy/',
                   ),
                   child: const Text(
                     'Privacy Policy',

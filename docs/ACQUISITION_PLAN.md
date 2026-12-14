@@ -7,7 +7,7 @@
 
 ## 1. Pre-Approval Organic Acquisition Readiness (S11.1)
 - **App Store Optimization (`docs/ASO_METADATA.md`):** High-intent title (`DePouch: Quit Nicotine Pouches`), subtitle (`Taper, Track & Beat Cravings`), and truthful 8-frame screenshot sequence showcasing real app workflows.
-- **Indexed Web Funnel (`https://depouch.austintaylorodell.workers.dev/`):**
+- **Indexed Web Funnel (`https://depouch.app.puphr.com/`):**
   - Customizable Savings & Labeled-Nicotine Calculator (supports 15/20/24/custom cans, fractional mg, 7 currencies).
   - Interactive Reduction-Plan Preview & free on-page Craving Timer.
   - Three high-intent educational guides (`how-to-quit-nicotine-pouches`, `nicotine-pouch-withdrawal-and-tapering`, `manage-triggers-and-cravings`) with `sitemap.xml`, `robots.txt`, and `FAQPage` JSON-LD.

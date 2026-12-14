@@ -5,9 +5,9 @@
 **Apple App Store ID:** `6846341479`  
 **Main Positioning:** **Quit the habit, not just the pouch.**  
 **Support / Privacy / Terms URLs:**
-- Support: `https://depouch.austintaylorodell.workers.dev/support/`
-- Privacy Policy: `https://depouch.austintaylorodell.workers.dev/privacy/`
-- Terms of Use: `https://depouch.austintaylorodell.workers.dev/terms/`
+- Support: `https://depouch.app.puphr.com/support/`
+- Privacy Policy: `https://depouch.app.puphr.com/privacy/`
+- Terms of Use: `https://depouch.app.puphr.com/terms/`
 - Contact: `austin@puphr.com`
 
 > **Truthfulness Guardrail:** Store copy below strictly reflects DePouch's S01–S07 feature set (one-tap fractional mg logging, adaptive reduction plans, Habit Atlas & Freedom Rehearsals, personal Coping Playbook, Craving Radar, free immediate Craving SOS, and 100% local private storage). It contains **no** claims for Rive, Freedom Worlds, absorbed-dose estimation, or guaranteed clinical healing timelines.
@@ -84,9 +84,9 @@ DePouch Pro is an optional auto-renewing subscription charged to your Apple Acco
 
 DePouch is an informational habit-tracking tool and does not provide medical advice, diagnosis, or clinical treatment.
 
-Privacy Policy: https://depouch.austintaylorodell.workers.dev/privacy/
-Terms of Use: https://depouch.austintaylorodell.workers.dev/terms/
-Support: https://depouch.austintaylorodell.workers.dev/support/
+Privacy Policy: https://depouch.app.puphr.com/privacy/
+Terms of Use: https://depouch.app.puphr.com/terms/
+Support: https://depouch.app.puphr.com/support/
 ```
 
 ### What's New (`v1.0` Initial Release)

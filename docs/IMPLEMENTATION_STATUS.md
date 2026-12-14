@@ -4,7 +4,7 @@
 **Application Identifier:** `com.puphr.depouch`
 **Apple App Store ID:** `6846341479` (verified via `asc apps list`)
 **Codemagic App ID:** `6b1ce7d4763a12f7307c5e39` (linked to `AustinTO/DePouch.git`)
-**Cloudflare Worker:** `depouch` -> `https://depouch.austintaylorodell.workers.dev/` (Version `3747ecca-04df-4585-a4ad-a73e068fd821`, verified HTTP 200 across all 11 routes including guides, sitemap, robots)
+**Cloudflare Worker:** `depouch` -> `https://depouch.app.puphr.com/` (Version `3747ecca-04df-4585-a4ad-a73e068fd821`, verified HTTP 200 across all 11 routes including guides, sitemap, robots)
 **Rive / Freedom Worlds:** Excluded (0 Rive dependencies, native Flutter UI only)
 
 ---
@@ -83,7 +83,7 @@
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
 | S09.1–S09.2 ASO metadata & storyboard | Verified | Subagent (`315cae60`) | Created `docs/ASO_METADATA.md` (verified character limits, compliant copy). |
-| S09.4–S09.7 Website upgrade & live Cloudflare deploy | Verified | Subagent (`315cae60`) + Main | Deployed Version `3747ecca-04df-4585-a4ad-a73e068fd821` to `https://depouch.austintaylorodell.workers.dev/`. All 11 routes returned HTTP 200. |
+| S09.4–S09.7 Website upgrade & live Cloudflare deploy | Verified | Subagent (`315cae60`) + Main | Deployed Version `3747ecca-04df-4585-a4ad-a73e068fd821` to `https://depouch.app.puphr.com/`. All 11 routes returned HTTP 200. |
 | S09.3 Final device screenshots | Blocked (external) | Operator | Requires running verified release candidate on iOS/Android devices/simulators (macOS/physical device). |
 
 ### Sprint S10 — Store submission and release verification

@@ -3,9 +3,9 @@
 **App Name:** DePouch: Quit Nicotine Pouches  
 **Bundle / Application ID:** `com.puphr.depouch`  
 **Apple App ID:** `6846341479`  
-**Support URL:** `https://depouch.austintaylorodell.workers.dev/support/`  
-**Privacy Policy:** `https://depouch.austintaylorodell.workers.dev/privacy/`  
-**Terms of Use:** `https://depouch.austintaylorodell.workers.dev/terms/`  
+**Support URL:** `https://depouch.app.puphr.com/support/`  
+**Privacy Policy:** `https://depouch.app.puphr.com/privacy/`  
+**Terms of Use:** `https://depouch.app.puphr.com/terms/`  
 **Contact:** `austin@puphr.com`
 
 ---
