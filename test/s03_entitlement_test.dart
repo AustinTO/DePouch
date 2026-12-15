@@ -5,9 +5,11 @@ import 'package:depouch/services/notification_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeBillingGateway implements BillingGateway {
+class _FakeBillingGateway extends BillingGateway {
   EntitlementSnapshot nextEntitlement = EntitlementSnapshot.inactive;
   List<SubscriptionOffer> nextOffers = const [];
+  RemoteMonetizationConfig nextRemoteConfig =
+      RemoteMonetizationConfig.defaultLaunch;
   bool throwOnFetch = false;
   bool throwOnPurchase = false;
 
@@ -23,7 +25,13 @@ class _FakeBillingGateway implements BillingGateway {
   }
 
   @override
-  Future<List<SubscriptionOffer>> fetchOffers() async => nextOffers;
+  Future<List<SubscriptionOffer>> fetchOffers({String? placementId}) async =>
+      nextOffers;
+
+  @override
+  Future<RemoteMonetizationConfig> fetchRemoteConfig({
+    String? placementId,
+  }) async => nextRemoteConfig;
 
   @override
   Future<EntitlementSnapshot> purchase(SubscriptionOffer offer) async {
@@ -175,6 +183,42 @@ void main() {
         expect(item.title.toLowerCase(), isNot(contains('nicotine')));
         expect(item.body.toLowerCase(), isNot(contains('nicotine')));
       }
+    });
+
+    test('RemoteMonetizationConfig and FeatureAccessPolicy enforce modes', () {
+      const defaults = RemoteMonetizationConfig.defaultLaunch;
+      expect(defaults.accessMode, AccessPolicyMode.subscriptionFirst);
+
+      final hybrid = RemoteMonetizationConfig.fromMetadata({
+        'access_policy': 'hybrid',
+        'headline_variant': 'transformation',
+        'show_three_plans': false,
+      });
+      expect(hybrid.accessMode, AccessPolicyMode.hybrid);
+      expect(hybrid.headlineVariant, 'transformation');
+      expect(hybrid.showThreePlans, isFalse);
+
+      expect(
+        FeatureAccessPolicy.canAccessMainExperience(
+          EntitlementSnapshot.inactive,
+          mode: AccessPolicyMode.subscriptionFirst,
+        ),
+        isFalse,
+      );
+      expect(
+        FeatureAccessPolicy.canAccessMainExperience(
+          const EntitlementSnapshot(status: EntitlementStatus.active),
+          mode: AccessPolicyMode.subscriptionFirst,
+        ),
+        isTrue,
+      );
+      expect(
+        FeatureAccessPolicy.canAccessMainExperience(
+          EntitlementSnapshot.inactive,
+          mode: AccessPolicyMode.hybrid,
+        ),
+        isTrue,
+      );
     });
   });
 }

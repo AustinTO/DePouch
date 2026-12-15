@@ -14,12 +14,24 @@ class PaywallScreen extends StatefulWidget {
     required this.yearlyBaselineSpendText,
     required this.onContinueFree,
     this.highlightedFeature,
+    this.placement,
+    this.isSubscriptionFirstGate = false,
+    this.onOpenSos,
+    this.onOpenPrivacyData,
+    this.strategyLabel,
+    this.routineCount,
   });
 
   final EntitlementService entitlementService;
   final String yearlyBaselineSpendText;
   final VoidCallback onContinueFree;
   final ProFeature? highlightedFeature;
+  final PaywallPlacement? placement;
+  final bool isSubscriptionFirstGate;
+  final VoidCallback? onOpenSos;
+  final VoidCallback? onOpenPrivacyData;
+  final String? strategyLabel;
+  final int? routineCount;
 
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
@@ -33,7 +45,44 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void initState() {
     super.initState();
     widget.entitlementService.addListener(_onEntitlementChanged);
+    if (widget.placement != null) {
+      widget.entitlementService.loadOffers(placement: widget.placement);
+    }
     _syncDefaultSelection();
+  }
+
+  List<SubscriptionOffer> _orderedOffers(
+    List<SubscriptionOffer> raw,
+    RemoteMonetizationConfig config,
+  ) {
+    final list = List<SubscriptionOffer>.from(raw);
+    int rank(SubscriptionOffer o) {
+      if (o.productId == EntitlementService.annualProductId ||
+          o.billingPeriodLabel == 'year') {
+        return 0;
+      }
+      if (o.productId == EntitlementService.monthlyProductId ||
+          o.billingPeriodLabel == 'month') {
+        return 1;
+      }
+      if (o.productId == EntitlementService.weeklyProductId ||
+          o.billingPeriodLabel == 'week') {
+        return 2;
+      }
+      return 3;
+    }
+
+    list.sort((a, b) => rank(a).compareTo(rank(b)));
+    if (!config.showThreePlans && list.length > 2) {
+      return list
+          .where(
+            (o) =>
+                o.productId != EntitlementService.monthlyProductId &&
+                o.billingPeriodLabel != 'month',
+          )
+          .toList();
+    }
+    return list;
   }
 
   @override
@@ -78,13 +127,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   Widget build(BuildContext context) {
     final ent = widget.entitlementService;
-    final offers = ent.offers;
+    final offers = _orderedOffers(ent.offers, ent.remoteConfig);
     final selectedOffer = offers.where(
       (o) => o.productId == _selectedProductId,
     );
     final activeOffer = selectedOffer.isNotEmpty
         ? selectedOffer.first
         : (offers.isNotEmpty ? offers.first : null);
+    final isTransformationVariant =
+        ent.remoteConfig.headlineVariant == 'transformation';
 
     return Scaffold(
       backgroundColor: AppTheme.bg,
@@ -114,20 +165,37 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     ),
                   ),
                 ),
-                TextButton(
-                  onPressed: widget.onContinueFree,
-                  child: const Text(
-                    'Continue Free',
-                    style: TextStyle(color: AppTheme.textSecondary),
+                if (widget.isSubscriptionFirstGate) ...[
+                  if (widget.onOpenSos != null)
+                    TextButton.icon(
+                      onPressed: widget.onOpenSos,
+                      icon: const Icon(
+                        Icons.favorite_outline_rounded,
+                        size: 16,
+                        color: AppTheme.cyan,
+                      ),
+                      label: const Text(
+                        'Craving SOS',
+                        style: TextStyle(color: AppTheme.cyan),
+                      ),
+                    ),
+                ] else
+                  TextButton(
+                    onPressed: widget.onContinueFree,
+                    child: const Text(
+                      'Continue Free',
+                      style: TextStyle(color: AppTheme.textSecondary),
+                    ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: 12),
             Text(
               widget.highlightedFeature != null
                   ? 'Unlock ${widget.highlightedFeature!.displayName}'
-                  : 'Quit the habit,\nnot just the pouch.',
+                  : (isTransformationVariant
+                        ? 'Reclaim your routines,\nwithout white-knuckling.'
+                        : 'Quit the habit,\nnot just the pouch.'),
               style: const TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
@@ -138,9 +206,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Based on your baseline (${widget.yearlyBaselineSpendText}/yr), '
-              'DePouch Pro helps you adapt your taper, rehearse tough routines, '
-              'and learn which coping strategies work for you.',
+              widget.strategyLabel != null && widget.routineCount != null
+                  ? 'Your ${widget.strategyLabel} plan (${widget.routineCount} mapped routines) is ready. '
+                        'With ${widget.yearlyBaselineSpendText}/yr at stake, DePouch Pro guides your taper, '
+                        'rehearsals, and craving playbook.'
+                  : 'Based on your baseline (${widget.yearlyBaselineSpendText}/yr), '
+                        'DePouch Pro helps you adapt your taper, rehearse tough routines, '
+                        'and learn which coping strategies work for you.',
               style: const TextStyle(
                 fontSize: 14,
                 height: 1.45,
@@ -270,20 +342,38 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     ),
                   ),
                 ),
-                const Text(
-                  '•',
-                  style: TextStyle(color: AppTheme.textSecondary),
-                ),
-                TextButton(
-                  onPressed: widget.onContinueFree,
-                  child: const Text(
-                    'Use Free Version',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
+                if (widget.isSubscriptionFirstGate &&
+                    widget.onOpenPrivacyData != null) ...[
+                  const Text(
+                    '•',
+                    style: TextStyle(color: AppTheme.textSecondary),
+                  ),
+                  TextButton(
+                    onPressed: widget.onOpenPrivacyData,
+                    child: const Text(
+                      'My Data & Privacy',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
                     ),
                   ),
-                ),
+                ] else if (!widget.isSubscriptionFirstGate) ...[
+                  const Text(
+                    '•',
+                    style: TextStyle(color: AppTheme.textSecondary),
+                  ),
+                  TextButton(
+                    onPressed: widget.onContinueFree,
+                    child: const Text(
+                      'Use Free Version',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 8),

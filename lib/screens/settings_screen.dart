@@ -231,24 +231,67 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Card(
-                child: ListTile(
-                  title: Text(
-                    ent.isPro ? 'DePouch Pro Active' : 'DePouch Free',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    ent.isPro
-                        ? 'Subscription active'
-                        : 'Free plan • Upgrade anytime',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(
+                        ent.isPro ? 'DePouch Pro Active' : 'DePouch Free',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        ent.snapshot.billingIssueDetected
+                            ? 'Billing issue detected — please update payment method'
+                            : (ent.isPro
+                                  ? 'Subscription active (${ent.snapshot.activeProductId ?? 'pro'})'
+                                  : 'Free plan • Upgrade anytime'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: ent.snapshot.billingIssueDetected
+                              ? AppTheme.coral
+                              : AppTheme.textSecondary,
+                        ),
+                      ),
+                      trailing: TextButton(
+                        onPressed: ent.isPro
+                            ? ent.restorePurchases
+                            : onOpenPaywall,
+                        child: Text(ent.isPro ? 'Refresh' : 'Upgrade'),
+                      ),
                     ),
-                  ),
-                  trailing: TextButton(
-                    onPressed: ent.isPro ? ent.restorePurchases : onOpenPaywall,
-                    child: Text(ent.isPro ? 'Refresh' : 'Upgrade'),
-                  ),
+                    const Divider(height: 1),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.manage_accounts_outlined,
+                        size: 20,
+                      ),
+                      title: const Text('Manage Subscription'),
+                      subtitle: const Text(
+                        'Customer Center, plan changes & cancellation',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                      onTap: () async {
+                        final opened = await ent.presentCustomerCenter();
+                        if (!opened && context.mounted) {
+                          final url =
+                              defaultTargetPlatform == TargetPlatform.iOS ||
+                                  defaultTargetPlatform == TargetPlatform.macOS
+                              ? 'https://apps.apple.com/account/subscriptions'
+                              : 'https://play.google.com/store/account/subscriptions';
+                          final uri = Uri.tryParse(url);
+                          if (uri != null) {
+                            await launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),

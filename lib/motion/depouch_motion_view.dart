@@ -79,7 +79,7 @@ class _DepouchMotionViewState extends State<DepouchMotionView>
   bool _surfaceReady = false;
   bool _usingFallback = false;
   bool _appResumed = true;
-  Duration? _lastTickElapsed;
+  VoidCallback? _advanceListener;
 
   String get _diagKey => '${widget.assetId}:${widget.artboardName}';
 
@@ -173,6 +173,10 @@ class _DepouchMotionViewState extends State<DepouchMotionView>
 
       _file = file;
       _controller = controller;
+      _advanceListener = () {
+        MotionDiagnostics.instance.recordFrameAdvance(_diagKey);
+      };
+      controller.stateMachine.addAdvanceRequestListener(_advanceListener!);
       MotionDiagnostics.instance.incrementControllers();
 
       final missing = _applyBindings(controller);
@@ -263,42 +267,41 @@ class _DepouchMotionViewState extends State<DepouchMotionView>
     final tickerEnabled = mounted
         ? TickerMode.valuesOf(context).enabled
         : false;
+    final reducedMotion = mounted ? _effectiveReducedMotion(context) : true;
     final shouldRun =
         _surfaceReady &&
         !_usingFallback &&
         widget.driveTicker &&
         _appResumed &&
-        tickerEnabled;
+        tickerEnabled &&
+        !reducedMotion;
     if (shouldRun && !ticker.isActive) {
-      _lastTickElapsed = null;
       ticker.start();
     } else if (!shouldRun && ticker.isActive) {
       ticker.stop();
-      _lastTickElapsed = null;
     }
   }
 
   void _onTick(Duration elapsed) {
     final controller = _controller;
     if (controller == null || !_surfaceReady) return;
-    final prev = _lastTickElapsed;
-    _lastTickElapsed = elapsed;
-    final dt = prev == null
-        ? 0.0
-        : (elapsed - prev).inMicroseconds / Duration.microsecondsPerSecond;
-    if (dt > 0) {
-      controller.stateMachine.advanceAndApply(dt.clamp(0.0, 0.05));
-    }
+    // RiveWidget/RiveWidgetController advances the stateMachine on render;
+    // only request a repaint here to avoid duplicate stateMachine advancement.
     controller.scheduleRepaint();
-    MotionDiagnostics.instance.recordFrameAdvance(_diagKey);
+    MotionDiagnostics.instance.recordRepaintRequest(_diagKey);
   }
 
   void _disposeController() {
     _ticker?.stop();
-    _lastTickElapsed = null;
-    if (_controller != null) {
-      _controller!.dispose();
-      _controller = null;
+    _surfaceReady = false;
+    final controller = _controller;
+    _controller = null;
+    if (controller != null) {
+      if (_advanceListener != null) {
+        controller.stateMachine.removeAdvanceRequestListener(_advanceListener!);
+        _advanceListener = null;
+      }
+      controller.dispose();
       MotionDiagnostics.instance.decrementControllers();
     }
     _file?.dispose();
@@ -307,6 +310,7 @@ class _DepouchMotionViewState extends State<DepouchMotionView>
 
   @override
   void dispose() {
+    _loadGeneration++;
     WidgetsBinding.instance.removeObserver(this);
     _disposeController();
     _ticker?.dispose();
@@ -333,7 +337,8 @@ class _DepouchMotionViewState extends State<DepouchMotionView>
         layoutScaleFactor: widget.layoutScaleFactor,
         hitTestBehavior: widget.hitTestBehavior,
         semantics: widget.semantics,
-        drawOptimization: widget.alwaysDraw
+        drawOptimization:
+            (widget.alwaysDraw && !_effectiveReducedMotion(context))
             ? DrawOptimization.alwaysDraw
             : DrawOptimization.drawWhenChanged,
       ),

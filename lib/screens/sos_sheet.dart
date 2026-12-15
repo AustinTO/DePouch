@@ -383,11 +383,12 @@ class _SosSheetState extends State<SosSheet> {
                             w.setBool('reducedMotion', reduced);
                             return w.missing;
                           },
-                          fallbackBuilder: (_) => UnboundStageFallback(
-                            title: _activeExercise.name,
-                            subtitle: _activeExercise.subtitle,
-                            accent: AppTheme.cyan,
-                            icon: Icons.touch_app_rounded,
+                          fallbackBuilder: (_) => TactileCopingFallback(
+                            mode: _tactileToolMode!,
+                            tensionLevel: ((_intensityBefore ?? 6) / 10).clamp(
+                              0.0,
+                              1.0,
+                            ),
                           ),
                         )
                       : DepouchMotionView(

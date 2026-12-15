@@ -46,7 +46,19 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  void _openPaywall([ProFeature? feature]) {
+  Future<void> _openPaywall([ProFeature? feature]) async {
+    final placement = switch (feature) {
+      ProFeature.adaptivePlans => PaywallPlacement.adaptivePlanning,
+      ProFeature.personalizedRehearsals ||
+      ProFeature.advancedAtlasAndRadar => PaywallPlacement.advancedHabits,
+      ProFeature.copingPlaybookAndExperiments ||
+      ProFeature.advancedReports => PaywallPlacement.copingInsights,
+      ProFeature.intelligentReminders || null => PaywallPlacement.settings,
+    };
+    final handledHosted = await widget.controller.entitlements
+        .tryPresentHostedPaywall(placement: placement);
+    if (handledHosted || !mounted) return;
+
     final profile = widget.controller.profile;
     final spendText = profile != null
         ? '${profile.currencySymbol}${profile.baselineYearlySpend.round()}'
@@ -57,6 +69,9 @@ class _MainShellState extends State<MainShell> {
           entitlementService: widget.controller.entitlements,
           yearlyBaselineSpendText: spendText,
           highlightedFeature: feature,
+          placement: placement,
+          strategyLabel: profile?.strategy.label,
+          routineCount: widget.controller.habitContexts.length,
           onContinueFree: () => Navigator.of(context).pop(),
         ),
       ),

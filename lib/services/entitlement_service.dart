@@ -3,7 +3,84 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Remotely configurable monetization access mode (S03, S03B).
+enum AccessPolicyMode {
+  /// Personalized onboarding + previews followed by required subscription or eligible trial.
+  subscriptionFirst('subscription_first'),
+
+  /// Limited tracking and selected experiences available before upgrading.
+  hybrid('hybrid'),
+
+  /// Basic tracking, manual plans, and limited behavioral tools; advanced capabilities gated.
+  freemium('freemium');
+
+  const AccessPolicyMode(this.wireName);
+  final String wireName;
+
+  static AccessPolicyMode fromWire(String? raw) {
+    return switch (raw?.trim().toLowerCase()) {
+      'hybrid' => AccessPolicyMode.hybrid,
+      'freemium' => AccessPolicyMode.freemium,
+      _ => AccessPolicyMode.subscriptionFirst,
+    };
+  }
+}
+
+/// Contextual RevenueCat placement identifiers (S03B).
+enum PaywallPlacement {
+  onboarding('onboarding'),
+  adaptivePlanning('adaptive_planning'),
+  advancedHabits('advanced_habits'),
+  copingInsights('coping_insights'),
+  settings('settings');
+
+  const PaywallPlacement(this.id);
+  final String id;
+}
+
+/// Remotely configurable monetization presentation & experiment flags (S03B).
+/// Parsed from RevenueCat Offering metadata with safe launch defaults.
+class RemoteMonetizationConfig {
+  const RemoteMonetizationConfig({
+    this.accessMode = AccessPolicyMode.subscriptionFirst,
+    this.headlineVariant = 'savings',
+    this.showThreePlans = true,
+    this.preferHostedPaywall = true,
+  });
+
+  final AccessPolicyMode accessMode;
+  final String headlineVariant;
+  final bool showThreePlans;
+  final bool preferHostedPaywall;
+
+  static const RemoteMonetizationConfig defaultLaunch =
+      RemoteMonetizationConfig();
+
+  factory RemoteMonetizationConfig.fromMetadata(Map<String, Object?>? meta) {
+    if (meta == null || meta.isEmpty) return defaultLaunch;
+    final accessMode = AccessPolicyMode.fromWire(
+      meta['access_policy']?.toString(),
+    );
+    final headline = meta['headline_variant']?.toString().trim();
+    final showThreeRaw = meta['show_three_plans'];
+    final hostedRaw = meta['prefer_hosted_paywall'];
+    return RemoteMonetizationConfig(
+      accessMode: accessMode,
+      headlineVariant: (headline == 'transformation' || headline == 'savings')
+          ? headline!
+          : 'savings',
+      showThreePlans: showThreeRaw is bool
+          ? showThreeRaw
+          : showThreeRaw?.toString().toLowerCase() != 'false',
+      preferHostedPaywall: hostedRaw is bool
+          ? hostedRaw
+          : hostedRaw?.toString().toLowerCase() != 'false',
+    );
+  }
+}
 
 /// Features gated by DePouch Pro (S03.6).
 /// Free features (logging, editing, history, savings, manual targets,
@@ -89,9 +166,23 @@ class EntitlementSnapshot {
   );
 }
 
-/// Centralized access policy (S03.3, S03.6).
+/// Centralized access policy (S03, S03.3, S03.6, S03B).
+/// Essential craving support (SOS), educational resources, restoration, privacy,
+/// export/deletion, and previously recorded user data are NEVER gated.
 class FeatureAccessPolicy {
-  static bool canAccess(ProFeature feature, EntitlementSnapshot snapshot) {
+  static bool canAccessMainExperience(
+    EntitlementSnapshot snapshot, {
+    AccessPolicyMode mode = AccessPolicyMode.subscriptionFirst,
+  }) {
+    if (mode != AccessPolicyMode.subscriptionFirst) return true;
+    return snapshot.isPro;
+  }
+
+  static bool canAccess(
+    ProFeature feature,
+    EntitlementSnapshot snapshot, {
+    AccessPolicyMode mode = AccessPolicyMode.subscriptionFirst,
+  }) {
     return snapshot.status == EntitlementStatus.active;
   }
 }
@@ -101,9 +192,12 @@ class FeatureAccessPolicy {
 abstract class BillingGateway {
   Future<void> configure();
   Future<EntitlementSnapshot> fetchCurrentEntitlement({DateTime? nowUtc});
-  Future<List<SubscriptionOffer>> fetchOffers();
+  Future<List<SubscriptionOffer>> fetchOffers({String? placementId});
+  Future<RemoteMonetizationConfig> fetchRemoteConfig({String? placementId});
   Future<EntitlementSnapshot> purchase(SubscriptionOffer offer);
   Future<EntitlementSnapshot> restore();
+  Future<bool> presentHostedPaywall({String? placementId}) async => false;
+  Future<bool> presentCustomerCenter() async => false;
 }
 
 /// RevenueCat (`purchases_flutter`) gateway configured via app-specific
@@ -159,21 +253,71 @@ class RevenueCatBillingGateway implements BillingGateway {
     return mapCustomerInfo(info, nowUtc: nowUtc);
   }
 
-  @override
-  Future<List<SubscriptionOffer>> fetchOffers() async {
-    if (!_configured) return const [];
+  Future<Offering?> _resolveOffering({String? placementId}) async {
+    if (!_configured) return null;
+    if (placementId != null && placementId.isNotEmpty) {
+      try {
+        final placed = await Purchases.getCurrentOfferingForPlacement(
+          placementId,
+        );
+        if (placed != null) return placed;
+      } catch (_) {
+        // Fall through to default current offering.
+      }
+    }
     final offerings = await Purchases.getOfferings();
-    final current = offerings.current;
+    return offerings.current;
+  }
+
+  @override
+  Future<RemoteMonetizationConfig> fetchRemoteConfig({
+    String? placementId,
+  }) async {
+    if (!_configured) return RemoteMonetizationConfig.defaultLaunch;
+    try {
+      final offering = await _resolveOffering(placementId: placementId);
+      return RemoteMonetizationConfig.fromMetadata(offering?.metadata);
+    } catch (_) {
+      return RemoteMonetizationConfig.defaultLaunch;
+    }
+  }
+
+  @override
+  Future<List<SubscriptionOffer>> fetchOffers({String? placementId}) async {
+    if (!_configured) return const [];
+    final current = await _resolveOffering(placementId: placementId);
     if (current == null) return const [];
+
+    Map<String, IntroEligibility> introEligibility = const {};
+    if (Platform.isIOS || Platform.isMacOS) {
+      try {
+        final ids = current.availablePackages
+            .map((p) => p.storeProduct.identifier)
+            .toList();
+        if (ids.isNotEmpty) {
+          introEligibility =
+              await Purchases.checkTrialOrIntroductoryPriceEligibility(ids);
+        }
+      } catch (_) {
+        // Keep conservative eligibility from StoreProduct.introductoryPrice.
+      }
+    }
 
     return current.availablePackages.map((pkg) {
       final product = pkg.storeProduct;
       final intro = product.introductoryPrice;
+      final eligibility = introEligibility[product.identifier]?.status;
+      final verifiedEligible =
+          intro != null &&
+          (eligibility == null ||
+              eligibility ==
+                  IntroEligibilityStatus.introEligibilityStatusEligible);
+
       String? introLabel;
-      if (intro != null && intro.price == 0) {
+      if (verifiedEligible && intro.price == 0) {
         introLabel =
             '${intro.periodNumberOfUnits}-${intro.periodUnit.name} free trial';
-      } else if (intro != null) {
+      } else if (verifiedEligible) {
         introLabel = '${intro.priceString} introductory offer';
       }
 
@@ -191,10 +335,40 @@ class RevenueCatBillingGateway implements BillingGateway {
         localizedPrice: product.priceString,
         billingPeriodLabel: periodLabel,
         introductoryOfferLabel: introLabel,
-        isEligibleForIntroOffer: intro != null,
+        isEligibleForIntroOffer: verifiedEligible,
         revenueCatPackage: pkg,
       );
     }).toList();
+  }
+
+  @override
+  Future<bool> presentHostedPaywall({String? placementId}) async {
+    if (!_configured || !(Platform.isIOS || Platform.isAndroid)) {
+      return false;
+    }
+    try {
+      final offering = await _resolveOffering(placementId: placementId);
+      await RevenueCatUI.presentPaywall(
+        offering: offering,
+        displayCloseButton: true,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> presentCustomerCenter() async {
+    if (!_configured || !(Platform.isIOS || Platform.isAndroid)) {
+      return false;
+    }
+    try {
+      await RevenueCatUI.presentCustomerCenter();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -222,11 +396,8 @@ class RevenueCatBillingGateway implements BillingGateway {
 
   EntitlementSnapshot mapCustomerInfo(CustomerInfo info, {DateTime? nowUtc}) {
     final now = nowUtc ?? DateTime.now().toUtc();
-    final activeEntitlement =
-        info.entitlements.active[entitlementId] ??
-        (info.entitlements.active.isNotEmpty
-            ? info.entitlements.active.values.first
-            : null);
+    // Require exact `pro` entitlement — never fall back to arbitrary entitlements.
+    final activeEntitlement = info.entitlements.active[entitlementId];
 
     if (activeEntitlement != null && activeEntitlement.isActive) {
       final expires = activeEntitlement.expirationDate != null
@@ -278,17 +449,39 @@ class EntitlementService extends ChangeNotifier {
 
   EntitlementSnapshot _snapshot = EntitlementSnapshot.loading;
   List<SubscriptionOffer> _offers = const [];
+  RemoteMonetizationConfig _remoteConfig =
+      RemoteMonetizationConfig.defaultLaunch;
   bool _isBusy = false;
   String? _lastError;
+  Timer? _expirationTimer;
+  DateTime? _lastForegroundRefreshUtc;
 
   EntitlementSnapshot get snapshot => _snapshot;
   List<SubscriptionOffer> get offers => _offers;
+  RemoteMonetizationConfig get remoteConfig => _remoteConfig;
+  AccessPolicyMode get accessMode => _remoteConfig.accessMode;
   bool get isBusy => _isBusy;
   String? get lastError => _lastError;
   bool get isPro => _snapshot.isPro;
 
-  bool canAccess(ProFeature feature) =>
-      FeatureAccessPolicy.canAccess(feature, _snapshot);
+  bool get canAccessMainExperience =>
+      FeatureAccessPolicy.canAccessMainExperience(
+        _snapshot,
+        mode: _remoteConfig.accessMode,
+      );
+
+  bool canAccess(ProFeature feature) => FeatureAccessPolicy.canAccess(
+    feature,
+    _snapshot,
+    mode: _remoteConfig.accessMode,
+  );
+
+  @override
+  void dispose() {
+    _expirationTimer?.cancel();
+    _expirationTimer = null;
+    super.dispose();
+  }
 
   Future<void> initialize({SharedPreferences? prefsOverride}) async {
     _snapshot = EntitlementSnapshot.loading;
@@ -307,6 +500,38 @@ class EntitlementService extends ChangeNotifier {
     }
   }
 
+  /// Refreshes entitlement & remote config when returning to the foreground.
+  Future<void> onAppResumed({SharedPreferences? prefsOverride}) async {
+    final now = _clockUtc();
+    if (_lastForegroundRefreshUtc != null &&
+        now.difference(_lastForegroundRefreshUtc!) <
+            const Duration(seconds: 5)) {
+      return;
+    }
+    _lastForegroundRefreshUtc = now;
+    await refreshEntitlement(prefsOverride: prefsOverride);
+    await loadOffers();
+  }
+
+  void _scheduleExpirationTimer() {
+    _expirationTimer?.cancel();
+    _expirationTimer = null;
+    final expiresAt = _snapshot.expiresAtUtc;
+    if (!_snapshot.isPro || expiresAt == null) return;
+    final now = _clockUtc();
+    final remaining = expiresAt.difference(now) + const Duration(seconds: 2);
+    if (remaining <= Duration.zero) {
+      unawaited(refreshEntitlement());
+      return;
+    }
+    final clamped = remaining > const Duration(days: 1)
+        ? const Duration(days: 1)
+        : remaining;
+    _expirationTimer = Timer(clamped, () {
+      unawaited(refreshEntitlement());
+    });
+  }
+
   Future<void> refreshEntitlement({SharedPreferences? prefsOverride}) async {
     final now = _clockUtc();
     try {
@@ -314,6 +539,7 @@ class EntitlementService extends ChangeNotifier {
       _snapshot = verified;
       _lastError = null;
       await _persistBoundedCache(verified, prefsOverride: prefsOverride);
+      _scheduleExpirationTimer();
       notifyListeners();
     } catch (_) {
       await _applyBoundedOfflineFallback(
@@ -323,9 +549,12 @@ class EntitlementService extends ChangeNotifier {
     }
   }
 
-  Future<void> loadOffers() async {
+  Future<void> loadOffers({PaywallPlacement? placement}) async {
     try {
-      _offers = await _gateway.fetchOffers();
+      _remoteConfig = await _gateway.fetchRemoteConfig(
+        placementId: placement?.id,
+      );
+      _offers = await _gateway.fetchOffers(placementId: placement?.id);
       notifyListeners();
     } catch (e) {
       _offers = const [];
@@ -333,6 +562,28 @@ class EntitlementService extends ChangeNotifier {
           'Could not load store products. Check your connection and retry.';
       notifyListeners();
     }
+  }
+
+  Future<bool> tryPresentHostedPaywall({
+    PaywallPlacement? placement,
+    SharedPreferences? prefsOverride,
+  }) async {
+    if (!_remoteConfig.preferHostedPaywall) return false;
+    final shown = await _gateway.presentHostedPaywall(
+      placementId: placement?.id,
+    );
+    if (shown) {
+      await refreshEntitlement(prefsOverride: prefsOverride);
+    }
+    return shown;
+  }
+
+  Future<bool> presentCustomerCenter({SharedPreferences? prefsOverride}) async {
+    final shown = await _gateway.presentCustomerCenter();
+    if (shown) {
+      await refreshEntitlement(prefsOverride: prefsOverride);
+    }
+    return shown;
   }
 
   Future<bool> purchaseOffer(

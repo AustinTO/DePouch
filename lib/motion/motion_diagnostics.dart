@@ -10,6 +10,7 @@ class MotionSurfaceDiagnostic {
     this.usingFallback = false,
     this.fallbackReason,
     this.missingBindings = const [],
+    this.attemptedFrames = 0,
     this.advanceFrames = 0,
     this.pointerEvents = 0,
     this.lastEventLabel,
@@ -23,6 +24,7 @@ class MotionSurfaceDiagnostic {
   final bool usingFallback;
   final String? fallbackReason;
   final List<String> missingBindings;
+  final int attemptedFrames;
   final int advanceFrames;
   final int pointerEvents;
   final String? lastEventLabel;
@@ -33,6 +35,7 @@ class MotionSurfaceDiagnostic {
     bool? usingFallback,
     String? fallbackReason,
     List<String>? missingBindings,
+    int? attemptedFrames,
     int? advanceFrames,
     int? pointerEvents,
     String? lastEventLabel,
@@ -46,6 +49,7 @@ class MotionSurfaceDiagnostic {
       usingFallback: usingFallback ?? this.usingFallback,
       fallbackReason: fallbackReason ?? this.fallbackReason,
       missingBindings: missingBindings ?? this.missingBindings,
+      attemptedFrames: attemptedFrames ?? this.attemptedFrames,
       advanceFrames: advanceFrames ?? this.advanceFrames,
       pointerEvents: pointerEvents ?? this.pointerEvents,
       lastEventLabel: lastEventLabel ?? this.lastEventLabel,
@@ -103,6 +107,15 @@ class MotionDiagnostics extends ChangeNotifier {
   void recordSurface(String key, MotionSurfaceDiagnostic diagnostic) {
     _surfaces[key] = diagnostic;
     notifyListeners();
+  }
+
+  void recordRepaintRequest(String key) {
+    final current = _surfaces[key];
+    if (current == null) return;
+    _surfaces[key] = current.copyWith(
+      attemptedFrames: current.attemptedFrames + 1,
+      updatedAtUtc: DateTime.now().toUtc(),
+    );
   }
 
   void recordFrameAdvance(String key) {

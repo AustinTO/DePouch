@@ -36,7 +36,23 @@
   - `Effective CAC = Total Ad Spend / Verified Paying Customers`
   - Do NOT assume annual renewal or LTV until real 30-day refund and renewal cohorts exist.
 
-## 5. Post-Launch Iteration Backlog (S11.6)
+## 5. RevenueCat Pricing & Experiment Readiness (S03B — Inactive Until Traffic Supports)
+| Configuration | Weekly | Monthly | Annual |
+|---|---:|---:|---:|
+| Value | \$2.99 | \$4.99 | \$24.99 |
+| **Baseline (Proposed Launch)** | **\$3.99** | **\$7.99** | **\$29.99** (7-day trial) |
+| Premium | \$4.99 | \$9.99 | \$39.99 |
+
+- **Planned Controlled Experiments (one at a time, post-launch):**
+  1. Subscription-first versus freemium access (`access_policy` remote metadata), holding prices constant.
+  2. Annual \$29.99 versus \$39.99, holding access model and other prices constant.
+  3. Lower-price configurations (Value tier) where justified.
+  4. Three subscription options versus two (`show_three_plans` remote metadata).
+  5. Seven-day versus fourteen-day annual trials.
+  6. Personalized savings versus behavioral transformation messaging (`headline_variant` remote metadata).
+- Optimize for net revenue per install, paid conversion, trial-to-paid conversion, retention, refunds, and user experience. Never transmit sensitive nicotine/craving data to monetization or ad services.
+
+## 6. Post-Launch Iteration Backlog (S11.6)
 1. Measure onboarding drop-off vs first 1-tap log completion.
 2. Compare paywall conversion after onboarding vs contextual feature gates (Adaptive Plan / Habit Atlas / Craving Radar).
 3. Implement home-screen quick-log widget (deferred P1 from S07.4 once native extension targets & provisioning profiles are configured in Xcode/Codemagic).

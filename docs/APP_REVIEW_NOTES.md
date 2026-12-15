@@ -21,13 +21,21 @@
 - **Data ownership:** Free JSON export, validated JSON import, and one-tap confirmed local data deletion are available in `Settings -> Data & Privacy`.
 
 ## How to Test Core & Pro Features
-1. **Onboarding:** Complete the 4-step setup (select any strategy such as *Gradual Reduction* or *Tracking Only*, baseline, routines, and pace).
-2. **Today Tab (Free):** Tap the primary **Log** button for 1-tap logging, test **Undo**, test **Confirm Zero-Use / Day Complete**, and open **Craving SOS** (breathing, adjustable delay timer, urge surfing, and Driving-safe toggle).
-3. **Plan Tab:** Adjust strategy or today's manual target (Free). Pro unlocks **Adaptive Proposals** (explainable adjustments requiring explicit user approval once ≥ 4 confirmed tracked days are recorded).
-4. **Habits Tab:** Explore the interactive **Habit Atlas** (and accessible List View toggle), tap any routine to inspect evidence or log a routine experience, and try **Freedom Rehearsals**. Pro unlocks the **Personal Coping Playbook** and **Craving Radar**.
-5. **Progress Tab:** View Actual vs Target charts (Count / Labeled mg), status calendar, daily event history (add retrospective entries or delete entries), self-reported wellness ratings, and sourced educational milestones.
-6. **Subscriptions (DePouch Pro):**
+1. **Onboarding & Personalized Plan Reveal:** Complete the 4-step setup (select any strategy such as *Gradual Reduction* or *Tracking Only*, baseline, routines, and pace) to see estimated annual nicotine spend, potential savings, Habit Atlas preview, and matched coping strategies.
+2. **Subscription-First Access & Essential Free Support:**
+   - **DePouch Pro** unlocks the full daily tracking, Adaptive Reduction Planning, Habit Atlas, Freedom Rehearsals, Craving Radar, and Anticipatory Reminders.
+   - **Always-Free Essential Access (Never Gated):** **Craving SOS** (breathing, delay timer, urge surfing, 4 tactile coping modes, and Driving-safe mode), **Restore Purchases**, **My Data & Privacy** (JSON export/import & one-tap deletion), and **Educational Resources** remain accessible without a subscription.
+3. **Today Tab:** Tap the primary **Log** button for 1-tap logging, test **Undo**, test **Confirm Zero-Use / Day Complete**, and open **Craving SOS**.
+4. **Plan Tab:** Adjust strategy or today's manual target, and review **Adaptive Proposals** (explainable adjustments requiring explicit user approval once ≥ 4 confirmed tracked days are recorded).
+5. **Habits Tab:** Explore the interactive **Habit Atlas** (8-node constellation + accessible List View toggle), tap any routine to inspect evidence or log a routine experience, try **Freedom Rehearsals**, **Personal Coping Playbook**, and **Craving Radar**.
+6. **Progress Tab:** View Actual vs Target charts (Count / Labeled mg), status calendar, daily event history (add retrospective entries or delete entries), self-reported wellness ratings, and sourced educational milestones.
+7. **Subscriptions (DePouch Pro):**
    - Registered ASC Subscription Group `22695117` ("DePouch Pro"):
-     - `com.puphr.depouch.pro.annual` (`6846341669`)
-     - `com.puphr.depouch.pro.weekly` (`6846341670`)
-   - Paywall displays live localized StoreKit pricing, renewal terms, Restore Purchases, Terms of Use, Privacy Policy, and a clear "Continue Free" option.
+     - `com.puphr.depouch.pro.weekly` (`6846341670`) — Proposed US \$3.99/week
+     - `com.puphr.depouch.pro.monthly` (to be added) — Proposed US \$7.99/month
+     - `com.puphr.depouch.pro.annual` (`6846341669`) — Proposed US \$29.99/year (7-day introductory free trial for eligible customers)
+   - Paywall displays live localized StoreKit pricing, renewal terms, verified intro eligibility, Restore Purchases, Terms of Use, Privacy Policy, and Customer Center management in `Settings -> Manage Subscription`.
+
+## Guideline 2.1 Response & Physical-Device Demonstration Checklist
+- **Recording Start:** Launch DePouch from the iOS home screen (`LaunchSplash`), complete onboarding, demonstrate personalized plan reveal, open **Craving SOS** (including a tactile coping mode), show the subscription offer with live StoreKit pricing/trial terms, complete a sandbox purchase or restore, and demonstrate 1-tap pouch logging, Undo, Habit Atlas, and Settings -> Manage Subscription.
+- **Response Summary:** DePouch is a complete, locally persisted nicotine pouch reduction and cessation companion built with native Rive GPU Canvas animations and StoreKit 2 / RevenueCat subscriptions. No account is required, and all personal logs remain on-device.

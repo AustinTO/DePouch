@@ -640,6 +640,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  String _routineLabel(String id) {
+    for (final (rid, label) in _routineChoices) {
+      if (rid == id) return label;
+    }
+    return id.replaceAll('_', ' ');
+  }
+
+  String _matchedCopingTip() {
+    if (_selectedRoutineIds.contains(HabitAtlasService.commuteDrivingId)) {
+      return 'Eyes-On-Road Reset & Mint/Water Ritual';
+    }
+    if (_selectedRoutineIds.contains(HabitAtlasService.highStressId)) {
+      return 'Physiological Sigh & UNRAVEL tactile release';
+    }
+    if (_selectedRoutineIds.contains(HabitAtlasService.morningCoffeeId)) {
+      return 'Delay Timer & Morning Coffee Rehearsal';
+    }
+    return 'Urge Surfing & Tactile Coping Lab';
+  }
+
   Widget _buildPlanSummaryStep() {
     final draft = _buildDraftProfile();
     final day0Target = MetricsEngine.deterministicTargetForDay(
@@ -653,12 +673,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _strategy == GoalStrategy.gradualReduction ||
         _strategy == GoalStrategy.strengthReduction ||
         _strategy == GoalStrategy.targetDateQuit;
+    final yearlySpend = draft.baselineYearlySpend.round();
+    final monthlySpend = (draft.baselineYearlySpend / 12).round();
+    final projectedAnnualSavings = _strategy == GoalStrategy.trackingOnly
+        ? 0
+        : (yearlySpend * 0.72).round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Your starting plan',
+          'Your personalized UNBOUND plan',
           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
@@ -682,18 +707,89 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Estimated baseline spend: ${draft.currencySymbol}${draft.baselineYearlySpend.round()}/year',
+                'Current spend: ${draft.currencySymbol}$yearlySpend/yr (${draft.currencySymbol}$monthlySpend/mo)',
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: 19,
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              if (projectedAnnualSavings > 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Potential 12-month savings: ~${draft.currencySymbol}$projectedAnnualSavings with ${draft.strategy.label}',
+                  style: const TextStyle(
+                    color: AppTheme.cyan,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 day0Target == null
                     ? 'Tracking-only mode: no daily cap while you map your real baseline.'
                     : 'Day 1 target: $day0Target pouches/day (${draft.strategy.label}).',
                 style: const TextStyle(color: AppTheme.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Habit Atlas Preview (${_selectedRoutineIds.length} routines mapped)',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final id in _selectedRoutineIds.take(5))
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceElevated,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppTheme.cyan.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        _routineLabel(id),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Matched Freedom Rehearsal & Coping: ${_matchedCopingTip()}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textSecondary,
+                  height: 1.35,
+                ),
               ),
             ],
           ),

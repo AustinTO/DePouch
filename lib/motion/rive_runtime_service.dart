@@ -27,13 +27,20 @@ class RiveRuntimeService {
     if (_initFuture != null) return _initFuture!;
     _initFuture = Zone.root.run(() async {
       try {
-        // ignore: unused_local_variable
         final initResult = await RiveNative.init();
-        _initialized = true;
-        _isSupported = Factory.rive.isSupported;
+        final factorySupported = Factory.rive.isSupported;
+        final initOk = initResult is RiveNativeReady;
+        final errorDetail = switch (initResult) {
+          RiveNativeReady() => null,
+          RiveRendererUnavailable(:final reason) => reason,
+          RiveNativeInitFailed(:final message) => message,
+        };
+        _initialized = initOk;
+        _isSupported = initOk && factorySupported;
         MotionDiagnostics.instance.recordInit(
-          succeeded: true,
-          factorySupported: _isSupported,
+          succeeded: initOk,
+          factorySupported: factorySupported,
+          error: errorDetail,
         );
         return _isSupported;
       } catch (e, st) {

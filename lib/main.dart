@@ -10,6 +10,8 @@ import 'motion/depouch_motion_view.dart';
 import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/paywall_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/sos_sheet.dart';
 import 'services/entitlement_service.dart';
 import 'services/notification_service.dart';
 import 'state/app_controller.dart';
@@ -30,7 +32,7 @@ class DePouchApp extends StatefulWidget {
   State<DePouchApp> createState() => _DePouchAppState();
 }
 
-class _DePouchAppState extends State<DePouchApp> {
+class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
   late final AppController _controller;
   late final bool _ownsController;
   bool _showOptionalPaywallAfterOnboarding = false;
@@ -42,11 +44,12 @@ class _DePouchAppState extends State<DePouchApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _showLaunchSplash = widget.controllerOverride == null;
     _splashMounted = _showLaunchSplash;
     if (_showLaunchSplash) {
-      // Safety ceiling in case the Rive `finished` trigger does not fire.
-      _splashTimer = Timer(const Duration(milliseconds: 2600), _dismissSplash);
+      // Short safety ceiling so launch is never artificially delayed.
+      _splashTimer = Timer(const Duration(milliseconds: 1200), _dismissSplash);
     }
     if (widget.controllerOverride != null) {
       _controller = widget.controllerOverride!;
@@ -88,13 +91,21 @@ class _DePouchAppState extends State<DePouchApp> {
     _splashTimer?.cancel();
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _splashTimer = Timer(
-      Duration(milliseconds: reduced ? 150 : 650),
+      Duration(milliseconds: reduced ? 100 : 350),
       _dismissSplash,
     );
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_controller.entitlements.onAppResumed());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _splashTimer?.cancel();
     _splashFinishedTrigger?.removeListener(_onSplashFinishedTrigger);
     _splashFinishedTrigger = null;
@@ -134,11 +145,53 @@ class _DePouchAppState extends State<DePouchApp> {
                   if (mounted) {
                     setState(() {
                       _showOptionalPaywallAfterOnboarding =
+                          _controller.entitlements.accessMode !=
+                              AccessPolicyMode.subscriptionFirst &&
                           !_controller.entitlements.isPro &&
                           _controller.entitlements.offers.isNotEmpty;
                     });
                   }
                 },
+              );
+            } else if (!FeatureAccessPolicy.canAccessMainExperience(
+                  _controller.entitlements.snapshot,
+                  mode: _controller.entitlements.accessMode,
+                ) &&
+                _controller.entitlements.snapshot.status !=
+                    EntitlementStatus.loading) {
+              mainContent = Builder(
+                builder: (gateCtx) => PaywallScreen(
+                  entitlementService: _controller.entitlements,
+                  yearlyBaselineSpendText:
+                      '${profile.currencySymbol}${profile.baselineYearlySpend.round()}',
+                  placement: PaywallPlacement.onboarding,
+                  isSubscriptionFirstGate: true,
+                  strategyLabel: profile.strategy.label,
+                  routineCount: _controller.habitContexts.length,
+                  onContinueFree: () {},
+                  onOpenSos: () {
+                    showModalBottomSheet<void>(
+                      context: gateCtx,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => SosSheet(
+                        contexts: _controller.habitContexts,
+                        motivationSummary: profile.primaryMotivation.title,
+                        onSaveSession: _controller.saveCopingSession,
+                      ),
+                    );
+                  },
+                  onOpenPrivacyData: () {
+                    Navigator.of(gateCtx).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SettingsScreen(
+                          controller: _controller,
+                          onOpenPaywall: () => Navigator.of(gateCtx).pop(),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               );
             } else if (_showOptionalPaywallAfterOnboarding &&
                 !_controller.entitlements.isPro) {
@@ -146,6 +199,9 @@ class _DePouchAppState extends State<DePouchApp> {
                 entitlementService: _controller.entitlements,
                 yearlyBaselineSpendText:
                     '${profile.currencySymbol}${profile.baselineYearlySpend.round()}',
+                placement: PaywallPlacement.onboarding,
+                strategyLabel: profile.strategy.label,
+                routineCount: _controller.habitContexts.length,
                 onContinueFree: () {
                   setState(() => _showOptionalPaywallAfterOnboarding = false);
                 },

@@ -12,9 +12,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-class _TestGateway implements BillingGateway {
-  _TestGateway({this.isPro = false});
+class _TestGateway extends BillingGateway {
+  _TestGateway({
+    this.isPro = false,
+    this.accessMode = AccessPolicyMode.freemium,
+  });
   final bool isPro;
+  final AccessPolicyMode accessMode;
 
   @override
   Future<void> configure() async {}
@@ -34,14 +38,20 @@ class _TestGateway implements BillingGateway {
   }
 
   @override
-  Future<List<SubscriptionOffer>> fetchOffers() async => const [
-    SubscriptionOffer(
-      productId: EntitlementService.annualProductId,
-      title: 'DePouch Pro Annual',
-      localizedPrice: '\$24.99',
-      billingPeriodLabel: 'year',
-    ),
-  ];
+  Future<List<SubscriptionOffer>> fetchOffers({String? placementId}) async =>
+      const [
+        SubscriptionOffer(
+          productId: EntitlementService.annualProductId,
+          title: 'DePouch Pro Annual',
+          localizedPrice: '\$29.99',
+          billingPeriodLabel: 'year',
+        ),
+      ];
+
+  @override
+  Future<RemoteMonetizationConfig> fetchRemoteConfig({
+    String? placementId,
+  }) async => RemoteMonetizationConfig(accessMode: accessMode);
 
   @override
   Future<EntitlementSnapshot> purchase(SubscriptionOffer offer) async =>
@@ -58,6 +68,7 @@ void main() {
 
   Future<(AppController, AppDatabase, Directory)> buildTestController({
     bool isPro = false,
+    AccessPolicyMode accessMode = AccessPolicyMode.freemium,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final dir = Directory.systemTemp.createTempSync('depouch_widget_test_');
@@ -67,7 +78,7 @@ void main() {
     );
     final repo = DePouchRepository(db);
     final entitlements = EntitlementService(
-      gateway: _TestGateway(isPro: isPro),
+      gateway: _TestGateway(isPro: isPro, accessMode: accessMode),
     );
     final notifications = NotificationService();
     final controller = AppController(
@@ -112,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Step 4: Summary -> Start My Plan
-      expect(find.text('Your starting plan'), findsOneWidget);
+      expect(find.text('Your personalized UNBOUND plan'), findsOneWidget);
       await tester.runAsync(() async {
         await tester.tap(find.text('Start My Plan'));
         for (var i = 0; i < 40 && controller.profile == null; i++) {
@@ -183,6 +194,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Delete All Local Data'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Export JSON Backup (Free)'), findsOneWidget);
       expect(find.text('Delete All Local Data'), findsOneWidget);
     },
@@ -234,6 +250,46 @@ void main() {
       await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'S03 subscription-first gate preserves Craving SOS and My Data & Privacy',
+    (tester) async {
+      final setup = await tester.runAsync(
+        () => buildTestController(
+          isPro: false,
+          accessMode: AccessPolicyMode.subscriptionFirst,
+        ),
+      );
+      final (controller, db, dir) = setup!;
+      addTearDown(() async {
+        controller.entitlements.dispose();
+        controller.dispose();
+        await tester.runAsync(() => db.close());
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+
+      final demo = DemoFixtures.buildCoherentDataset();
+      await tester.runAsync(
+        () => controller.completeOnboarding(
+          profile: demo.profile,
+          defaultProductName: 'Mint 6mg',
+          selectedRoutineIds: const [],
+        ),
+      );
+
+      await tester.pumpWidget(DePouchApp(controllerOverride: controller));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Craving SOS'), findsOneWidget);
+      expect(find.text('My Data & Privacy'), findsOneWidget);
+      expect(find.text('Continue Free'), findsNothing);
+
+      // Verify Craving SOS can be opened without paywall obstruction.
+      await tester.tap(find.text('Craving SOS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Physiological Sigh'), findsWidgets);
     },
   );
 }

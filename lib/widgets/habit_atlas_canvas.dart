@@ -50,8 +50,9 @@ class HabitAtlasCanvas extends StatelessWidget {
       );
     }
 
-    // Show up to 12 primary routines on the constellation; overflow handled by list view.
-    final visible = contexts.take(12).toList();
+    // Match the 8-node Rive HabitAtlas contract; remaining routines appear in the list view.
+    final visible = contexts.take(8).toList();
+    final overflowCount = contexts.length > 8 ? contexts.length - 8 : 0;
 
     return Container(
       height: 290,
@@ -107,7 +108,7 @@ class HabitAtlasCanvas extends StatelessWidget {
                       );
                       writer.setNumber(
                         'visibleCount',
-                        visible.take(8).length.toDouble(),
+                        visible.length.toDouble(),
                       );
                       writer.setNumber('selectedIndex', selIdx.toDouble());
                       writer.setBool('showBuiltInLabels', false);
@@ -115,13 +116,18 @@ class HabitAtlasCanvas extends StatelessWidget {
                       writer.setBool('reducedMotion', reduced);
                       return writer.missing;
                     },
-                    fallbackBuilder: (_) => CustomPaint(
-                      painter: _AtlasLinksPainter(
-                        center: center,
-                        positions: positions,
-                        contexts: visible,
-                        selectedId: selectedId,
-                      ),
+                    fallbackBuilder: (_) => const SizedBox.expand(),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _AtlasLinksPainter(
+                      center: center,
+                      positions: positions,
+                      contexts: visible,
+                      selectedId: selectedId,
                     ),
                   ),
                 ),
@@ -155,6 +161,30 @@ class HabitAtlasCanvas extends StatelessWidget {
               ),
               for (var i = 0; i < visible.length; i++)
                 _buildNode(visible[i], positions[i], wideViewport: w > 520),
+              if (overflowCount > 0)
+                Positioned(
+                  right: 10,
+                  bottom: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceElevated.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.border),
+                    ),
+                    child: Text(
+                      '+$overflowCount in list',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
             ],
           );
         },
@@ -277,7 +307,18 @@ class _AtlasLinksPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AtlasLinksPainter oldDelegate) {
-    return oldDelegate.selectedId != selectedId ||
-        oldDelegate.contexts.length != contexts.length;
+    if (oldDelegate.selectedId != selectedId ||
+        oldDelegate.center != center ||
+        oldDelegate.contexts.length != contexts.length) {
+      return true;
+    }
+    for (var i = 0; i < contexts.length; i++) {
+      if (oldDelegate.contexts[i].id != contexts[i].id ||
+          oldDelegate.contexts[i].progressionState !=
+              contexts[i].progressionState) {
+        return true;
+      }
+    }
+    return false;
   }
 }

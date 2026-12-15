@@ -10,9 +10,9 @@
 ---
 
 ## Verification Summary (Latest Run)
-- `dart format lib test`: **48 files formatted, 0 issues**
+- `dart format lib test`: **50 files formatted, 0 issues**
 - `flutter analyze`: **No issues found! (0 issues)**
-- `flutter test`: **32/32 tests passed** (incl. `test/motion_system_test.dart`, `test/s01_data_foundation_test.dart`, `test/taper_engine_test.dart`, `test/s03_entitlement_test.dart`, `test/s04_s05_s06_services_test.dart`, `test/widget_test.dart`)
+- `flutter test`: **38/38 tests passed** (incl. `test/motion_system_test.dart` w/ `TactileCopingFallback`, `test/s01_data_foundation_test.dart`, `test/taper_engine_test.dart`, `test/s03_entitlement_test.dart` w/ `RemoteMonetizationConfig` & `FeatureAccessPolicy`, `test/s04_s05_s06_services_test.dart`, `test/habit_association_visuals_test.dart`, `test/widget_test.dart` w/ `subscriptionFirst` gate & essential free SOS/data access)
 
 ---
 
@@ -44,8 +44,8 @@
 ### Sprint S03 — Production monetization
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
-| S03.1–S03.6, S03.8 EntitlementService, FeatureAccessPolicy, truthful Paywall, RevenueCat catalog, privacy | Verified | Main | Created RevenueCat project `DePouch` (`d3127680`), App Store app `app311901d1e8` (`com.puphr.depouch`, `appl_nfWLToBjLDbzixuRrsiUdncEFbY`, validated IAP key `Y9N8UGL2PA` & ASC API key `P2KWR28358`), and Play Store app `app910e90f496` (`com.puphr.depouch`, `goog_CdOdRVjhcLgKmuxlhNEBbZklxYc`). Both public SDK keys wired in `codemagic.yaml` & `EntitlementService`. Imported iOS `com.puphr.depouch.pro.annual` (`prode4e3e49ce9`) & `.weekly` (`prodda0c6db201`), attached to entitlement `pro` (`entl30cd6d7266`) and default offering `default` (`ofrng65acd33670`, `$rc_annual` & `$rc_weekly`). Note: Play Store service account JSON & Play Billing subscription products require uploading the first signed AAB to Play Console (Play unlocks Subscriptions after first AAB upload with billing permission). |
-| S03.7 Sandbox / real-device purchase QA | Blocked (external) | Operator | Requires signed iOS/Android build installed on a physical device or TestFlight sandbox tester. |
+| S03.1–S03.6, S03.8, S03B EntitlementService, FeatureAccessPolicy (`subscriptionFirst`/`hybrid`/`freemium`), Onboarding Value Reveal, Paywall, RevenueCat UI & Placements, Customer Center | Verified (implemented & unit/widget tested) | Main | Implemented `AccessPolicyMode` (`subscriptionFirst` proposed launch default), `RemoteMonetizationConfig`, `PaywallPlacement`, exact `pro` entitlement enforcement, foreground & expiration refresh, `purchases_ui_flutter` (`presentPaywall`/`presentCustomerCenter`), `TactileCopingFallback`, personalized onboarding reveal (`OnboardingScreen`), and updated `PaywallScreen` & `SettingsScreen`. Created RevenueCat project `DePouch` (`d3127680`), App Store app `app311901d1e8` (`com.puphr.depouch`, `appl_nfWLToBjLDbzixuRrsiUdncEFbY`), and Play Store app `app910e90f496` (`com.puphr.depouch`, `goog_CdOdRVjhcLgKmuxlhNEBbZklxYc`). |
+| S03.7 Sandbox / real-device purchase QA | Blocked (external) | Operator | Requires physical iOS/Android device attached (`usbmuxd` inactive / 0 USB Apple devices, `adb devices` empty) and sandbox tester sign-in. |
 
 ### Sprint S04 — Adaptive reduction planning
 | Item | Status | Owner | Evidence / Notes |
@@ -72,7 +72,8 @@
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
 | S08.1–S08.2, S08.6–S08.7 Automated unit/widget/a11y suite & claims/privacy audit | Verified | Main | `dart format`, `flutter analyze` (0 issues), `flutter test` (28/28 passed). |
-| S08.3–S08.5 Physical-device QA, signed CI IPA/AAB, TestFlight & Sandbox revalidation | Blocked (external) | Operator | 0 physical devices attached (`adb devices` empty); Codemagic release trigger and RevenueCat keys require operator authorization/secrets. |
+| S08A Motion, Habit Atlas & Lifecycle Fixes | Verified (automated) | Main | Fixed `RiveNative.init()` (`RiveNativeReady` pattern check) + `Factory.rive.isSupported`, eliminated duplicate `advanceAndApply` in `DepouchMotionView`, distinguished `attemptedFrames` vs `advanceFrames` via `stateMachine.addAdvanceRequestListener`, enforced `reducedMotion` & `TickerMode` & `AppLifecycleState` gating, aligned `HabitAtlasCanvas` to 8 nodes matching Rive `HabitAtlas` with always-aligned `_AtlasLinksPainter`, added interactive `TactileCopingFallback` for all 4 modes, reduced launch splash ceiling to 1200ms (`100ms` reduced motion), and enforced exact `pro` entitlement + foreground/expiration refresh. |
+| S08.3–S08.5 Physical-device QA, signed CI IPA & Sandbox revalidation | Blocked (external) | Operator | Physical iOS device not attached (`lsusb` shows 0 Apple devices, `usbmuxd` inactive); `adb devices` empty and no Android SDK system images installed (`~/Android/Sdk/system-images` absent). Codemagic `ios-release` trigger pending push & operator run. |
 
 ### Sprint S09 — Marketing assets, ASO and website
 | Item | Status | Owner | Evidence / Notes |

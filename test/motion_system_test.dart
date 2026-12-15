@@ -1,4 +1,5 @@
 import 'package:depouch/motion/depouch_motion_contracts.dart';
+import 'package:depouch/motion/depouch_motion_fallbacks.dart';
 import 'package:depouch/motion/depouch_motion_view.dart';
 import 'package:depouch/motion/motion_diagnostics.dart';
 import 'package:depouch/motion/motion_gallery_screen.dart';
@@ -123,5 +124,32 @@ void main() {
     expect(rehearsalFallbackCalled, isTrue);
     expect(find.text('Splash Fallback'), findsOneWidget);
     expect(find.text('Rehearsal Fallback'), findsOneWidget);
+  });
+
+  testWidgets('TactileCopingFallback responds to touch across all 4 modes', (
+    tester,
+  ) async {
+    for (final mode in CopingLabToolMode.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: Scaffold(
+            body: SizedBox(
+              width: 300,
+              height: 200,
+              child: TactileCopingFallback(
+                key: ValueKey(mode),
+                mode: mode,
+                tensionLevel: 0.7,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('0%'), findsOneWidget);
+      await tester.tap(find.byType(TactileCopingFallback));
+      await tester.pump();
+      expect(find.text('0%'), findsNothing);
+    }
   });
 }

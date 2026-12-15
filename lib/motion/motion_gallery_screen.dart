@@ -335,7 +335,11 @@ class _MotionGalleryScreenState extends State<MotionGalleryScreen> {
                         '${surface?.usingFallback ?? true}',
                       ),
                       _diagRow(
-                        'Frame Advances',
+                        'Attempted Repaints',
+                        '${surface?.attemptedFrames ?? 0}',
+                      ),
+                      _diagRow(
+                        'Active Advances',
                         '${surface?.advanceFrames ?? 0}',
                       ),
                       _diagRow(
