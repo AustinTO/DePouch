@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:rive/rive.dart';
 
 import 'data/app_database.dart';
 import 'data/depouch_repository.dart';
+import 'motion/depouch_motion_contracts.dart';
+import 'motion/depouch_motion_view.dart';
 import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/paywall_screen.dart';
@@ -29,10 +34,20 @@ class _DePouchAppState extends State<DePouchApp> {
   late final AppController _controller;
   late final bool _ownsController;
   bool _showOptionalPaywallAfterOnboarding = false;
+  late bool _showLaunchSplash;
+  late bool _splashMounted;
+  Timer? _splashTimer;
+  ViewModelInstanceTrigger? _splashFinishedTrigger;
 
   @override
   void initState() {
     super.initState();
+    _showLaunchSplash = widget.controllerOverride == null;
+    _splashMounted = _showLaunchSplash;
+    if (_showLaunchSplash) {
+      // Safety ceiling in case the Rive `finished` trigger does not fire.
+      _splashTimer = Timer(const Duration(milliseconds: 2600), _dismissSplash);
+    }
     if (widget.controllerOverride != null) {
       _controller = widget.controllerOverride!;
       _ownsController = false;
@@ -51,8 +66,38 @@ class _DePouchAppState extends State<DePouchApp> {
     }
   }
 
+  void _dismissSplash() {
+    _splashTimer?.cancel();
+    _splashTimer = null;
+    if (!mounted || !_showLaunchSplash) return;
+    setState(() => _showLaunchSplash = false);
+  }
+
+  void _onSplashFinishedTrigger(bool _) {
+    _dismissSplash();
+  }
+
+  void _onSplashViewModelReady(ViewModelInstance vm) {
+    _splashFinishedTrigger?.removeListener(_onSplashFinishedTrigger);
+    _splashFinishedTrigger = vm.trigger('finished');
+    _splashFinishedTrigger?.addListener(_onSplashFinishedTrigger);
+  }
+
+  void _onSplashFallback() {
+    if (!mounted || !_showLaunchSplash) return;
+    _splashTimer?.cancel();
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _splashTimer = Timer(
+      Duration(milliseconds: reduced ? 150 : 650),
+      _dismissSplash,
+    );
+  }
+
   @override
   void dispose() {
+    _splashTimer?.cancel();
+    _splashFinishedTrigger?.removeListener(_onSplashFinishedTrigger);
+    _splashFinishedTrigger = null;
     if (_ownsController) {
       _controller.entitlements.dispose();
       _controller.dispose();
@@ -69,47 +114,136 @@ class _DePouchAppState extends State<DePouchApp> {
       home: ListenableBuilder(
         listenable: Listenable.merge([_controller, _controller.entitlements]),
         builder: (context, _) {
+          final Widget mainContent;
           if (_controller.loading) {
-            return const Scaffold(
+            mainContent = const Scaffold(
               body: Center(
                 child: CircularProgressIndicator(color: AppTheme.mint),
               ),
             );
+          } else {
+            final profile = _controller.profile;
+            if (profile == null) {
+              mainContent = OnboardingScreen(
+                onCompleted: (result) async {
+                  await _controller.completeOnboarding(
+                    profile: result.profile,
+                    defaultProductName: result.defaultProductName,
+                    selectedRoutineIds: result.selectedRoutineIds,
+                  );
+                  if (mounted) {
+                    setState(() {
+                      _showOptionalPaywallAfterOnboarding =
+                          !_controller.entitlements.isPro &&
+                          _controller.entitlements.offers.isNotEmpty;
+                    });
+                  }
+                },
+              );
+            } else if (_showOptionalPaywallAfterOnboarding &&
+                !_controller.entitlements.isPro) {
+              mainContent = PaywallScreen(
+                entitlementService: _controller.entitlements,
+                yearlyBaselineSpendText:
+                    '${profile.currencySymbol}${profile.baselineYearlySpend.round()}',
+                onContinueFree: () {
+                  setState(() => _showOptionalPaywallAfterOnboarding = false);
+                },
+              );
+            } else {
+              mainContent = MainShell(controller: _controller);
+            }
           }
 
-          final profile = _controller.profile;
-          if (profile == null) {
-            return OnboardingScreen(
-              onCompleted: (result) async {
-                await _controller.completeOnboarding(
-                  profile: result.profile,
-                  defaultProductName: result.defaultProductName,
-                  selectedRoutineIds: result.selectedRoutineIds,
-                );
-                if (mounted) {
-                  setState(() {
-                    _showOptionalPaywallAfterOnboarding =
-                        !_controller.entitlements.isPro &&
-                        _controller.entitlements.offers.isNotEmpty;
-                  });
-                }
-              },
-            );
-          }
+          if (!_splashMounted) return mainContent;
 
-          if (_showOptionalPaywallAfterOnboarding &&
-              !_controller.entitlements.isPro) {
-            return PaywallScreen(
-              entitlementService: _controller.entitlements,
-              yearlyBaselineSpendText:
-                  '${profile.currencySymbol}${profile.baselineYearlySpend.round()}',
-              onContinueFree: () {
-                setState(() => _showOptionalPaywallAfterOnboarding = false);
-              },
-            );
-          }
-
-          return MainShell(controller: _controller);
+          return Stack(
+            children: [
+              mainContent,
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: !_showLaunchSplash,
+                  child: AnimatedOpacity(
+                    opacity: _showLaunchSplash ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOut,
+                    onEnd: () {
+                      if (!_showLaunchSplash && mounted) {
+                        setState(() => _splashMounted = false);
+                      }
+                    },
+                    child: GestureDetector(
+                      onTap: _dismissSplash,
+                      child: Container(
+                        color: AppTheme.bg,
+                        alignment: Alignment.center,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: 380,
+                            maxHeight: 380,
+                          ),
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: DepouchMotionView(
+                              assetId: DepouchMotionAsset.launchSplash.id,
+                              assetPath:
+                                  DepouchMotionAsset.launchSplash.assetPath,
+                              artboardName:
+                                  DepouchMotionAsset.launchSplash.artboardName,
+                              stateMachineName: DepouchMotionAsset
+                                  .launchSplash
+                                  .stateMachineName,
+                              fit: Fit.contain,
+                              driveTicker: true,
+                              alwaysDraw: true,
+                              onViewModelReady: _onSplashViewModelReady,
+                              onFallback: _onSplashFallback,
+                              onBind: (vm, reduced) {
+                                final w = MotionBindingWriter(vm);
+                                w.setBool('isPaused', false);
+                                w.setBool('reducedMotion', reduced);
+                                return w.missing;
+                              },
+                              fallbackBuilder: (_) => const Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.grain_rounded,
+                                    color: AppTheme.cyan,
+                                    size: 48,
+                                  ),
+                                  SizedBox(height: 12),
+                                  Text(
+                                    'DePouch',
+                                    style: TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.6,
+                                    ),
+                                  ),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'UNBOUND',
+                                    style: TextStyle(
+                                      color: AppTheme.cyan,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 3.2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
         },
       ),
     );

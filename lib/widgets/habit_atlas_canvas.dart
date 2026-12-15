@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/habit_models.dart';
+import '../motion/depouch_motion_contracts.dart';
+import '../motion/depouch_motion_view.dart';
 import '../theme/app_theme.dart';
 
 /// Interactive native Flutter constellation visualization for the Habit Atlas (S05.4).
@@ -89,12 +91,38 @@ class HabitAtlasCanvas extends StatelessWidget {
           return Stack(
             children: [
               Positioned.fill(
-                child: CustomPaint(
-                  painter: _AtlasLinksPainter(
-                    center: center,
-                    positions: positions,
-                    contexts: visible,
-                    selectedId: selectedId,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: DepouchMotionView(
+                    assetId: DepouchMotionAsset.habitAtlas.id,
+                    assetPath: DepouchMotionAsset.habitAtlas.assetPath,
+                    artboardName: DepouchMotionAsset.habitAtlas.artboardName,
+                    stateMachineName:
+                        DepouchMotionAsset.habitAtlas.stateMachineName,
+                    fit: Fit.layout,
+                    onBind: (vm, reduced) {
+                      final writer = MotionBindingWriter(vm);
+                      final selIdx = visible.indexWhere(
+                        (c) => c.id == selectedId,
+                      );
+                      writer.setNumber(
+                        'visibleCount',
+                        visible.take(8).length.toDouble(),
+                      );
+                      writer.setNumber('selectedIndex', selIdx.toDouble());
+                      writer.setBool('showBuiltInLabels', false);
+                      writer.setBool('isPaused', false);
+                      writer.setBool('reducedMotion', reduced);
+                      return writer.missing;
+                    },
+                    fallbackBuilder: (_) => CustomPaint(
+                      painter: _AtlasLinksPainter(
+                        center: center,
+                        positions: positions,
+                        contexts: visible,
+                        selectedId: selectedId,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -126,7 +154,7 @@ class HabitAtlasCanvas extends StatelessWidget {
                 ),
               ),
               for (var i = 0; i < visible.length; i++)
-                _buildNode(visible[i], positions[i]),
+                _buildNode(visible[i], positions[i], wideViewport: w > 520),
             ],
           );
         },
@@ -134,16 +162,17 @@ class HabitAtlasCanvas extends StatelessWidget {
     );
   }
 
-  Widget _buildNode(HabitContext ctx, Offset pos) {
+  Widget _buildNode(HabitContext ctx, Offset pos, {bool wideViewport = false}) {
     final color = colorForState(ctx.progressionState);
     final isSelected = ctx.id == selectedId;
     final shortName = ctx.name.split('/').first.trim();
-    final label = shortName.length > 13
-        ? '${shortName.substring(0, 12)}…'
+    final maxWidth = wideViewport ? 132.0 : 96.0;
+    final label = !wideViewport && shortName.length > 16
+        ? '${shortName.substring(0, 15)}…'
         : shortName;
 
     return Positioned(
-      left: pos.dx - 46,
+      left: pos.dx - (maxWidth / 2),
       top: pos.dy - 22,
       child: Semantics(
         button: true,
@@ -152,7 +181,7 @@ class HabitAtlasCanvas extends StatelessWidget {
         child: GestureDetector(
           onTap: () => onSelect(ctx),
           child: SizedBox(
-            width: 92,
+            width: maxWidth,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import '../models/coping_models.dart';
 import '../models/habit_models.dart';
 import '../models/pouch_event.dart';
+import '../motion/depouch_motion_contracts.dart';
+import '../motion/depouch_motion_fallbacks.dart';
+import '../motion/depouch_motion_view.dart';
 import '../theme/app_theme.dart';
 
 class SosExerciseOption {
@@ -103,6 +106,34 @@ class SosSheet extends StatefulWidget {
       guidance: 'Read your personal reason slowly. Ask: will one pouch actually solve what I am feeling right now, or restart the loop?',
       safeWhileDriving: false,
     ),
+    SosExerciseOption(
+      id: 'tactile_unravel',
+      name: 'UNRAVEL',
+      subtitle: 'Loosen intertwined tension fibers by touch',
+      guidance: 'Drag slowly across the tangled fibers to comb and loosen them into calm parallel flow.',
+      safeWhileDriving: false,
+    ),
+    SosExerciseOption(
+      id: 'tactile_disperse',
+      name: 'DISPERSE',
+      subtitle: 'Separate and settle geometric fragments',
+      guidance: 'Sweep across the clustered shards to release tension and watch them drift and settle.',
+      safeWhileDriving: false,
+    ),
+    SosExerciseOption(
+      id: 'tactile_ripple',
+      name: 'RIPPLE',
+      subtitle: 'Touch-driven harmonic wave propagation',
+      guidance: 'Tap or glide across the obsidian surface to send calm cyan ripples outward.',
+      safeWhileDriving: false,
+    ),
+    SosExerciseOption(
+      id: 'tactile_unbind',
+      name: 'UNBIND',
+      subtitle: 'Gradually open a geometric tension cage',
+      guidance: 'Touch and trace the outer facets to unlock and release the inner core.',
+      safeWhileDriving: false,
+    ),
   ];
 
   @override
@@ -176,6 +207,31 @@ class _SosSheetState extends State<SosSheet> {
         setState(() => _remainingSec--);
       }
     });
+  }
+
+  CopingLabToolMode? get _tactileToolMode {
+    switch (_strategyId) {
+      case 'tactile_unravel':
+        return CopingLabToolMode.unravel;
+      case 'tactile_disperse':
+        return CopingLabToolMode.disperse;
+      case 'tactile_ripple':
+        return CopingLabToolMode.ripple;
+      case 'tactile_unbind':
+        return CopingLabToolMode.unbind;
+      default:
+        return null;
+    }
+  }
+
+  String _cravingBreathPhaseWire() {
+    if (!_running) return 'idle';
+    final elapsed = _selectedDurationSec - _remainingSec;
+    final cycle = elapsed % 12;
+    if (cycle < 3) return 'inhale';
+    if (cycle < 4) return 'inhaleTopUp';
+    if (cycle < 6) return 'hold';
+    return 'exhale';
   }
 
   String _formatClock(int sec) {
@@ -296,6 +352,98 @@ class _SosSheetState extends State<SosSheet> {
                 ),
               ),
             const SizedBox(height: 12),
+            if (!_drivingSafeMode) ...[
+              SizedBox(
+                height: _tactileToolMode != null ? 210 : 165,
+                width: double.infinity,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: _tactileToolMode != null
+                      ? DepouchMotionView(
+                          key: ValueKey(
+                            'coping_lab_${_tactileToolMode!.wireName}',
+                          ),
+                          assetId: DepouchMotionAsset.copingLab.id,
+                          assetPath: DepouchMotionAsset.copingLab.assetPath,
+                          artboardName:
+                              DepouchMotionAsset.copingLab.artboardName,
+                          stateMachineName:
+                              DepouchMotionAsset.copingLab.stateMachineName,
+                          driveTicker: true,
+                          alwaysDraw: true,
+                          onBind: (vm, reduced) {
+                            final w = MotionBindingWriter(vm);
+                            w.setEnum('toolMode', _tactileToolMode!.wireName);
+                            w.setNumber(
+                              'tensionLevel',
+                              ((_intensityBefore ?? 6) / 10).clamp(0.0, 1.0),
+                            );
+                            w.setEnum('qualityTier', 'standard');
+                            w.setBool('isPaused', false);
+                            w.setBool('reducedMotion', reduced);
+                            return w.missing;
+                          },
+                          fallbackBuilder: (_) => UnboundStageFallback(
+                            title: _activeExercise.name,
+                            subtitle: _activeExercise.subtitle,
+                            accent: AppTheme.cyan,
+                            icon: Icons.touch_app_rounded,
+                          ),
+                        )
+                      : DepouchMotionView(
+                          assetId: DepouchMotionAsset.cravingWave.id,
+                          assetPath: DepouchMotionAsset.cravingWave.assetPath,
+                          artboardName:
+                              DepouchMotionAsset.cravingWave.artboardName,
+                          stateMachineName:
+                              DepouchMotionAsset.cravingWave.stateMachineName,
+                          driveTicker: true,
+                          alwaysDraw: true,
+                          onBind: (vm, reduced) {
+                            final w = MotionBindingWriter(vm);
+                            w.setEnum(
+                              'sosMode',
+                              _strategyId == 'physiological_sigh'
+                                  ? 'physiologicalSigh'
+                                  : (_strategyId == 'delay_timer'
+                                        ? 'delayTimer'
+                                        : (_strategyId == 'grounding_54321'
+                                              ? 'grounding'
+                                              : 'urgeSurfing')),
+                            );
+                            w.setEnum('breathPhase', _cravingBreathPhaseWire());
+                            w.setNumber(
+                              'timerProgress',
+                              _selectedDurationSec > 0
+                                  ? ((_selectedDurationSec - _remainingSec) /
+                                            _selectedDurationSec)
+                                        .clamp(0.0, 1.0)
+                                  : 0.0,
+                            );
+                            w.setNumber(
+                              'urgeIntensity',
+                              ((_intensityBefore ?? 6) / 10).clamp(0.0, 1.0),
+                            );
+                            w.setBool('isRunning', _running);
+                            w.setBool('drivingSafeMode', _drivingSafeMode);
+                            w.setEnum('qualityTier', 'standard');
+                            w.setBool('isPaused', false);
+                            w.setBool('reducedMotion', reduced);
+                            return w.missing;
+                          },
+                          fallbackBuilder: (_) => UnboundStageFallback(
+                            title: _activeExercise.name,
+                            subtitle: _running
+                                ? 'Breathe steady • ${_formatClock(_remainingSec)}'
+                                : _activeExercise.subtitle,
+                            accent: _running ? AppTheme.cyan : AppTheme.magenta,
+                            icon: Icons.waves_rounded,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             Wrap(
               spacing: 8,
               runSpacing: 8,

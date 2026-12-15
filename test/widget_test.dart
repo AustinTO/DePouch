@@ -160,6 +160,11 @@ void main() {
       // Navigate across all 4 primary tabs
       await tester.tap(find.text('Plan'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('14-Day Target Schedule'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('14-Day Target Schedule'), findsOneWidget);
 
       await tester.tap(find.text('Habits'));

@@ -5,19 +5,14 @@
 **Apple App Store ID:** `6846341479` (verified via `asc apps list`)
 **Codemagic App ID:** `6b1ce7d4763a12f7307c5e39` (linked to `AustinTO/DePouch.git`)
 **Cloudflare Worker:** `depouch` -> `https://depouch.app.puphr.com/` (Version `3747ecca-04df-4585-a4ad-a73e068fd821`, verified HTTP 200 across all 11 routes including guides, sitemap, robots)
-**Rive / Freedom Worlds:** Excluded (0 Rive dependencies, native Flutter UI only)
+**Rive Motion System:** Integrated (`rive: 0.15.0-dev.6`, `rive_native: 0.2.0-dev.6`, 5 `.riv` bundles in `assets/rive/`, 12 artboard contracts in `lib/motion/` with `Factory.rive.isSupported` gating & native fallbacks)
 
 ---
 
 ## Verification Summary (Latest Run)
-- `dart format lib test`: **40 files formatted, 0 issues**
+- `dart format lib test`: **48 files formatted, 0 issues**
 - `flutter analyze`: **No issues found! (0 issues)**
-- `flutter test`: **28/28 tests passed**
-  - `test/s01_data_foundation_test.dart` (6 tests: idempotent legacy migration with null timestamps, mixed-strength snapshots & restart persistence, missing days vs confirmed zero days, monotonic taper targets & DST calendar math, versioned JSON export/import & malformed rollback)
-  - `test/taper_engine_test.dart` (3 tests: monotonic taper, cold turkey, honest savings/streaks)
-  - `test/s03_entitlement_test.dart` (2 tests: verified entitlement purchase/expiry/revocation + 72h bounded offline cache, notification quiet hours/cap/discreet copy/driving safety)
-  - `test/s04_s05_s06_services_test.dart` (15 tests: adaptive planner thresholds/proposals/immutability, Habit Atlas progression/everReclaimed/rehearsal selection, Coping Playbook Laplace smoothing/sample limitations, Craving Radar use vs craving separation, deterministic DemoFixtures)
-  - `test/widget_test.dart` (2 end-to-end widget tests: fresh install -> 4-step onboarding -> 1-tap log -> undo -> free SOS + driving-safe mode -> 4 tabs -> Settings; 1.5x large text scale on 360×680 compact phone & 840×1100 tablet with 0 layout overflows)
+- `flutter test`: **32/32 tests passed** (incl. `test/motion_system_test.dart`, `test/s01_data_foundation_test.dart`, `test/taper_engine_test.dart`, `test/s03_entitlement_test.dart`, `test/s04_s05_s06_services_test.dart`, `test/widget_test.dart`)
 
 ---
 
@@ -97,3 +92,9 @@
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
 | S11.1–S11.6 Acquisition plan, capped Apple Ads proposal, privacy-safe funnel | Verified (prepared) / Blocked (activation) | Main | Created `docs/ACQUISITION_PLAN.md`. Paid ads are NOT activated without explicit operator authorization. |
+
+### Sprint S07.8–S07.16 & UNBOUND Rive Motion Sprint
+| Item | Status | Owner | Evidence / Notes |
+|---|---|---|---|
+| S07.8–S07.16 iPad WDA polish, theme contrast, `_DayBar` maxWidth, `ResponsiveCenter`, platform store copy & singularization | Verified (automated) | Main | Updated `app_theme.dart`, `main_shell.dart`, `progress_charts.dart`, `responsive_center.dart`, `habit_atlas_canvas.dart`, `today_tab.dart`, `progress_tab.dart`, `paywall_screen.dart`, `settings_screen.dart`. |
+| UNBOUND Motion System (`rive: 0.15.0-dev.6`, `rive_native: 0.2.0-dev.6`) | Verified (runtime, `.riv` assets & tests) / Pending iOS CI | Main + Puphr Motion | Implemented `lib/motion/` (`RiveRuntimeService`, `DepouchMotionView`, `DepouchMotionContracts`, `MotionDiagnostics`, `MotionGalleryScreen`, fallbacks) + integrated all 12 artboard contracts across `TodayTab`, `SosSheet` (incl. `UNRAVEL`/`DISPERSE`/`RIPPLE`/`UNBIND`), `HabitAtlasCanvas`, `HabitsTab`, `ProgressTab`, `OnboardingScreen`, `PlanTab`. Generated all 5 `.riv` bundles in `assets/rive/` (`depouch_atlas.riv`, `depouch_hud.riv`, `depouch_shaders.riv`, `depouch_signatures.riv`, `depouch_splash.riv`, verified `RIVE` headers). `flutter analyze` (0 issues), `flutter test` (32/32 passed). Remaining: commit/push, run Codemagic iOS IPA (`ios-release` w/ SwiftPM + `nm -gU` symbol check) + physical iPad QA. |

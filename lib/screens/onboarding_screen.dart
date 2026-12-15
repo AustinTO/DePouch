@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/user_profile.dart';
+import '../motion/depouch_motion_contracts.dart';
+import '../motion/depouch_motion_fallbacks.dart';
+import '../motion/depouch_motion_view.dart';
 import '../services/habit_atlas_service.dart';
 import '../services/metrics_engine.dart';
 import '../theme/app_theme.dart';
+import '../widgets/responsive_center.dart';
 
 /// Result returned when the user completes onboarding (S02.8).
 class OnboardingResult {
@@ -32,6 +36,9 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
   bool _submitting = false;
+  int _dissolveSeq = 0;
+  int _appliedDissolveSeq = 0;
+  bool _assemblePlanTriggered = false;
 
   GoalStrategy _strategy = GoalStrategy.gradualReduction;
   int _pouchesPerDay = 8;
@@ -127,81 +134,169 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  if (_step > 0)
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => setState(() => _step--),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    )
-                  else
-                    const SizedBox(width: 48),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: (_step + 1) / stepsCount,
-                        minHeight: 6,
-                        backgroundColor: AppTheme.surfaceElevated,
-                        color: AppTheme.mint,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '${_step + 1}/$stepsCount',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                children: [
-                  if (_step == 0) _buildStrategyStep(),
-                  if (_step == 1) _buildBaselineStep(),
-                  if (_step == 2) _buildRoutinesStep(),
-                  if (_step == 3) _buildPlanSummaryStep(),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-              child: ElevatedButton(
-                onPressed: _submitting
-                    ? null
-                    : () {
-                        if (_step < stepsCount - 1) {
-                          setState(() => _step++);
-                        } else {
-                          _finish();
-                        }
-                      },
-                child: _submitting
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.black,
-                        ),
+        child: ResponsiveCenter(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
+                  children: [
+                    if (_step > 0)
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => setState(() => _step--),
+                        icon: const Icon(Icons.arrow_back_rounded),
                       )
-                    : Text(
-                        _step < stepsCount - 1 ? 'Continue' : 'Start My Plan',
+                    else
+                      const SizedBox(width: 48),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: (_step + 1) / stepsCount,
+                          minHeight: 6,
+                          backgroundColor: AppTheme.surfaceElevated,
+                          color: AppTheme.mint,
+                        ),
                       ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      '${_step + 1}/$stepsCount',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  children: [
+                    SizedBox(
+                      height: 132,
+                      width: double.infinity,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: _step == 0
+                            ? DepouchMotionView(
+                                assetId: DepouchMotionAsset.pouchDissolution.id,
+                                assetPath: DepouchMotionAsset
+                                    .pouchDissolution
+                                    .assetPath,
+                                artboardName: DepouchMotionAsset
+                                    .pouchDissolution
+                                    .artboardName,
+                                stateMachineName: DepouchMotionAsset
+                                    .pouchDissolution
+                                    .stateMachineName,
+                                onPointerInteraction: () {
+                                  if (mounted) {
+                                    setState(() => _dissolveSeq++);
+                                  }
+                                },
+                                onBind: (vm, reduced) {
+                                  final w = MotionBindingWriter(vm);
+                                  w.setEnum('stage', 'separating');
+                                  w.setNumber('dissolutionProgress', 0.42);
+                                  w.setBool('useContinuousProgress', true);
+                                  w.setNumber('tensionIntensity', 0.5);
+                                  w.setBool('interactiveScrub', true);
+                                  w.setBool('isPaused', false);
+                                  w.setBool('reducedMotion', reduced);
+                                  if (_dissolveSeq > _appliedDissolveSeq) {
+                                    _appliedDissolveSeq = _dissolveSeq;
+                                    w.fireTrigger('beginDissolve');
+                                  }
+                                  return w.missing;
+                                },
+                                fallbackBuilder: (_) =>
+                                    const UnboundStageFallback(
+                                      title: 'DePouch: UNBOUND',
+                                      subtitle:
+                                          'Release the pattern at your pace',
+                                      accent: AppTheme.cyan,
+                                      icon: Icons.grain_rounded,
+                                    ),
+                              )
+                            : DepouchMotionView(
+                                assetId: DepouchMotionAsset.planReveal.id,
+                                assetPath:
+                                    DepouchMotionAsset.planReveal.assetPath,
+                                artboardName:
+                                    DepouchMotionAsset.planReveal.artboardName,
+                                stateMachineName: DepouchMotionAsset
+                                    .planReveal
+                                    .stateMachineName,
+                                onBind: (vm, reduced) {
+                                  final w = MotionBindingWriter(vm);
+                                  w.setNumber('stepIndex', _step.toDouble());
+                                  w.setEnum('strategy', _strategy.name);
+                                  w.setEnum('pace', _pace.name);
+                                  w.setNumber(
+                                    'selectedRoutineCount',
+                                    _selectedRoutineIds.length.toDouble(),
+                                  );
+                                  w.setBool('isCommitted', _step == 3);
+                                  w.setBool('isPaused', false);
+                                  w.setBool('reducedMotion', reduced);
+                                  if (_step == 3 && !_assemblePlanTriggered) {
+                                    _assemblePlanTriggered = true;
+                                    w.fireTrigger('assemblePlan');
+                                  } else if (_step != 3) {
+                                    _assemblePlanTriggered = false;
+                                  }
+                                  return w.missing;
+                                },
+                                fallbackBuilder: (_) => UnboundStageFallback(
+                                  title: 'Your Personalized Plan',
+                                  subtitle:
+                                      '${_strategy.label} • ${_selectedRoutineIds.length} routines',
+                                  accent: AppTheme.violet,
+                                  icon: Icons.layers_rounded,
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (_step == 0) _buildStrategyStep(),
+                    if (_step == 1) _buildBaselineStep(),
+                    if (_step == 2) _buildRoutinesStep(),
+                    if (_step == 3) _buildPlanSummaryStep(),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: ElevatedButton(
+                  onPressed: _submitting
+                      ? null
+                      : () {
+                          if (_step < stepsCount - 1) {
+                            setState(() => _step++);
+                          } else {
+                            _finish();
+                          }
+                        },
+                  child: _submitting
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.black,
+                          ),
+                        )
+                      : Text(
+                          _step < stepsCount - 1 ? 'Continue' : 'Start My Plan',
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,0 +1,65 @@
+{
+  "appId": "6846341479",
+  "subscriptionCount": 2,
+  "summary": {
+    "errors": 0,
+    "warnings": 4,
+    "infos": 0,
+    "blocking": 4
+  },
+  "checks": [
+    {
+      "id": "subscriptions.images.recommended",
+      "severity": "warning",
+      "message": "Subscription \"DePouch Pro Annual\" (com.puphr.depouch.pro.annual) has no subscription promotional image",
+      "remediation": "Upload a unique promotional image if you plan to promote this subscription on the App Store, support offer-code redemption pages, or run win-back offers; the App Review screenshot is separate and review-only",
+      "field": "images",
+      "resourceType": "subscription",
+      "resourceId": "6846341669"
+    },
+    {
+      "id": "subscriptions.images.recommended",
+      "severity": "warning",
+      "message": "Subscription \"DePouch Pro Weekly\" (com.puphr.depouch.pro.weekly) has no subscription promotional image",
+      "remediation": "Upload a unique promotional image if you plan to promote this subscription on the App Store, support offer-code redemption pages, or run win-back offers; the App Review screenshot is separate and review-only",
+      "field": "images",
+      "resourceType": "subscription",
+      "resourceId": "6846341670"
+    },
+    {
+      "id": "subscriptions.review_readiness.needs_attention",
+      "severity": "warning",
+      "message": "Subscription \"DePouch Pro Annual\" (com.puphr.depouch.pro.annual) is READY_TO_SUBMIT",
+      "remediation": "Nothing is missing. Add this subscription's version to the app's review submission (the one that holds the app version, for a first subscription) with the resolution commands. App Store Connect's web review listing, used by `asc web review subscriptions`, can still report MISSING_METADATA for a subscription the API reports READY_TO_SUBMIT; that state does not change by waiting",
+      "field": "state",
+      "resourceType": "subscription",
+      "resourceId": "6846341669",
+      "resolution": {
+        "fixability": "api-fixable",
+        "commands": [
+          "asc subscriptions versions list --subscription-id \"6846341669\"",
+          "asc review items add --submission \"SUBMISSION_ID\" --item-type subscriptionVersions --item-id \"VERSION_ID\""
+        ],
+        "needsUserInput": true
+      }
+    },
+    {
+      "id": "subscriptions.review_readiness.needs_attention",
+      "severity": "warning",
+      "message": "Subscription \"DePouch Pro Weekly\" (com.puphr.depouch.pro.weekly) is READY_TO_SUBMIT",
+      "remediation": "Nothing is missing. Add this subscription's version to the app's review submission (the one that holds the app version, for a first subscription) with the resolution commands. App Store Connect's web review listing, used by `asc web review subscriptions`, can still report MISSING_METADATA for a subscription the API reports READY_TO_SUBMIT; that state does not change by waiting",
+      "field": "state",
+      "resourceType": "subscription",
+      "resourceId": "6846341670",
+      "resolution": {
+        "fixability": "api-fixable",
+        "commands": [
+          "asc subscriptions versions list --subscription-id \"6846341670\"",
+          "asc review items add --submission \"SUBMISSION_ID\" --item-type subscriptionVersions --item-id \"VERSION_ID\""
+        ],
+        "needsUserInput": true
+      }
+    }
+  ],
+  "strict": true
+}

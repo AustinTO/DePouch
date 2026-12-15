@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -291,7 +292,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   ? 'Subscription (${activeOffer.localizedPrice}/${activeOffer.billingPeriodLabel}) '
                         'automatically renews unless canceled at least 24 hours before the end of the current period. '
                         '${activeOffer.isEligibleForIntroOffer && activeOffer.introductoryOfferLabel != null ? 'Eligible introductory offer (${activeOffer.introductoryOfferLabel}) converts to ${activeOffer.localizedPrice}/${activeOffer.billingPeriodLabel} unless canceled before it ends. ' : ''}'
-                        'Manage or cancel anytime in your App Store or Google Play account settings.'
+                        'Manage or cancel anytime in your ${defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS ? 'App Store' : 'Google Play'} account settings.'
                   : 'Subscriptions automatically renew unless canceled in your store account settings at least 24 hours before renewal.',
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -305,18 +306,16 @@ class _PaywallScreenState extends State<PaywallScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 TextButton(
-                  onPressed: () => _openUrl(
-                    'https://depouch.app.puphr.com/terms/',
-                  ),
+                  onPressed: () =>
+                      _openUrl('https://depouch.app.puphr.com/terms/'),
                   child: const Text(
                     'Terms of Use',
                     style: TextStyle(fontSize: 11, color: AppTheme.mint),
                   ),
                 ),
                 TextButton(
-                  onPressed: () => _openUrl(
-                    'https://depouch.app.puphr.com/privacy/',
-                  ),
+                  onPressed: () =>
+                      _openUrl('https://depouch.app.puphr.com/privacy/'),
                   child: const Text(
                     'Privacy Policy',
                     style: TextStyle(fontSize: 11, color: AppTheme.mint),

@@ -24,11 +24,19 @@ workflows:
             --certificate-key="$CERTIFICATE_PRIVATE_KEY" \
             --create
           keychain add-certificates
-      - name: Get Flutter packages and run tests
+      - name: Configure SwiftPM, resolve packages, and run tests
         script: |
           set -euo pipefail
+          flutter config --enable-swift-package-manager
           flutter precache --ios
           flutter pub get
+          grep -A 3 -E "rive:|rive_native:" pubspec.lock
+          PKG_SWIFT="ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift"
+          if [ ! -s "$PKG_SWIFT" ]; then
+            flutter clean
+            flutter pub get
+          fi
+          test -s "$PKG_SWIFT"
           flutter test
       - name: Prepare iOS dependency configuration
         script: |
@@ -38,7 +46,7 @@ workflows:
         script: |
           set -euo pipefail
           xcode-project use-profiles --project ios/Runner.xcodeproj
-      - name: Build iOS IPA
+      - name: Build iOS IPA and verify Rive native symbols
         script: |
           set -euo pipefail
           flutter build ipa --release \
@@ -46,6 +54,13 @@ workflows:
             --build-number=${BUILD_NUMBER:-1} \
             --dart-define=REVENUECAT_IOS_KEY=$REVENUECAT_IOS_KEY \
             --export-options-plist=/Users/builder/export_options.plist
+          IPA_FILE=$(ls build/ios/ipa/*.ipa | head -n 1)
+          TMP_IPA_DIR=$(mktemp -d)
+          unzip -q "$IPA_FILE" -d "$TMP_IPA_DIR"
+          APP_BIN=$(find "$TMP_IPA_DIR/Payload" -name "Runner" -type f | head -n 1)
+          echo "Checking Rive native symbols in IPA..."
+          (xcrun nm -gU "$APP_BIN" ; find "$TMP_IPA_DIR/Payload" -name "*.framework" -exec sh -c 'for fw; do xcrun nm -gU "$fw/$(basename "$fw" .framework)" 2>/dev/null || true; done' _ {} +) | grep -E "_loadRiveFile|_makeFlutterFactory"
+          rm -rf "$TMP_IPA_DIR"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

@@ -3,10 +3,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/daily_record.dart';
 import '../models/pouch_event.dart';
+import '../motion/depouch_motion_contracts.dart';
+import '../motion/depouch_motion_fallbacks.dart';
+import '../motion/depouch_motion_view.dart';
 import '../services/metrics_engine.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/progress_charts.dart';
+import '../widgets/responsive_center.dart';
 
 /// Progress tab: daily/weekly/monthly charts (actual vs target, count vs labeled mg),
 /// status calendar, daily event history with retrospective add/edit/delete,
@@ -188,187 +192,184 @@ class _ProgressTabState extends State<ProgressTab> {
         .toList();
     final dayRecord = c.dailyRecords[activeDateKey];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-      children: [
-        const Text(
-          'Progress & History',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 12),
+    final reclaimedCount = c.habitContexts.where((h) => h.everReclaimed).length;
+    final maturity = ((snap.trackedDaysCount * 0.04) + (reclaimedCount * 0.12))
+        .clamp(0.0, 1.0);
+    final coherence = (snap.withinTargetStreakDays / 14.0).clamp(0.0, 1.0);
 
-        // Honest KPI Grid
-        Row(
-          children: [
-            Expanded(
-              child: _StatBox(
-                title: 'Confirmed Savings',
-                value:
-                    '${profile.currencySymbol}${snap.confirmedEstimatedSavings.toStringAsFixed(2)}',
-                subtitle: 'From ${snap.trackedDaysCount} confirmed days',
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _StatBox(
-                title: 'Actual Logged Spend',
-                value:
-                    '${profile.currencySymbol}${snap.totalActualEstimatedSpend.toStringAsFixed(2)}',
-                subtitle: '${snap.confirmedPouchesAvoided} pouches avoided',
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _StatBox(
-                title: 'Avg Interval',
-                value: snap.averageIntervalMinutes != null
-                    ? '${snap.averageIntervalMinutes!.round()} min'
-                    : '—',
-                subtitle: 'Between logged pouches',
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _StatBox(
-                title: 'Untracked Days',
-                value: '${snap.untrackedDaysCount}',
-                subtitle: 'Excluded from savings/streaks',
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
+    return ResponsiveCenter(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        children: [
+          const Text(
+            'Progress & History',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
 
-        // Actual vs Target Chart
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Actual vs Target',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
+          // Freedom Identity (Monotonic Procedural Sculpture)
+          SizedBox(
+            height: 175,
+            width: double.infinity,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: DepouchMotionView(
+                assetId: DepouchMotionAsset.freedomIdentity.id,
+                assetPath: DepouchMotionAsset.freedomIdentity.assetPath,
+                artboardName: DepouchMotionAsset.freedomIdentity.artboardName,
+                stateMachineName:
+                    DepouchMotionAsset.freedomIdentity.stateMachineName,
+                driveTicker: true,
+                alwaysDraw: true,
+                onBind: (vm, reduced) {
+                  final w = MotionBindingWriter(vm);
+                  w.setNumber(
+                    'seed',
+                    (profile.createdAtUtc.millisecondsSinceEpoch % 999998) +
+                        1.0,
+                  );
+                  w.setNumber('maturity', maturity);
+                  w.setNumber('coherence', coherence);
+                  w.setNumber('reclaimedRoutines', reclaimedCount.toDouble());
+                  w.setNumber(
+                    'confirmedZeroDays',
+                    snap.confirmedZeroDaysCount.toDouble(),
+                  );
+                  w.setEnum('strategyArchetype', profile.strategy.name);
+                  w.setEnum('qualityTier', 'standard');
+                  w.setBool('isPaused', false);
+                  w.setBool('reducedMotion', reduced);
+                  return w.missing;
+                },
+                fallbackBuilder: (_) => UnboundStageFallback(
+                  title: 'Freedom Identity',
+                  subtitle:
+                      '${snap.trackedDaysCount} tracked ${snap.trackedDaysCount == 1 ? 'day' : 'days'} • $reclaimedCount reclaimed',
+                  accent: AppTheme.cyan,
+                  icon: Icons.blur_on_rounded,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Honest KPI Grid
+          Row(
+            children: [
+              Expanded(
+                child: _StatBox(
+                  title: 'Confirmed Savings',
+                  value:
+                      '${profile.currencySymbol}${snap.confirmedEstimatedSavings.toStringAsFixed(2)}',
+                  subtitle:
+                      'From ${snap.trackedDaysCount} confirmed ${snap.trackedDaysCount == 1 ? 'day' : 'days'}',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatBox(
+                  title: 'Actual Logged Spend',
+                  value:
+                      '${profile.currencySymbol}${snap.totalActualEstimatedSpend.toStringAsFixed(2)}',
+                  subtitle: '${snap.confirmedPouchesAvoided} pouches avoided',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _StatBox(
+                  title: 'Avg Interval',
+                  value: snap.averageIntervalMinutes != null
+                      ? '${snap.averageIntervalMinutes!.round()} min'
+                      : '—',
+                  subtitle: 'Between logged pouches',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatBox(
+                  title: 'Untracked Days',
+                  value: '${snap.untrackedDaysCount}',
+                  subtitle: 'Excluded from savings/streaks',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Actual vs Target Chart
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Actual vs Target',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final d in [7, 14, 30])
+                            ChoiceChip(
+                              label: Text('${d}d'),
+                              selected: _windowDays == d,
+                              onSelected: (_) =>
+                                  setState(() => _windowDays = d),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Pouch Count'),
+                        selected: !_showMg,
+                        onSelected: (_) => setState(() => _showMg = false),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Labeled mg'),
+                        selected: _showMg,
+                        onSelected: (_) => setState(() => _showMg = true),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  ActualVsTargetChart(
+                    summaries: chartSummaries,
+                    showMg: _showMg,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Amber line = target. Gray bars = untracked days (never treated as zero use).',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppTheme.textSecondary,
                     ),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (final d in [7, 14, 30])
-                          ChoiceChip(
-                            label: Text('${d}d'),
-                            selected: _windowDays == d,
-                            onSelected: (_) => setState(() => _windowDays = d),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Pouch Count'),
-                      selected: !_showMg,
-                      onSelected: (_) => setState(() => _showMg = false),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Labeled mg'),
-                      selected: _showMg,
-                      onSelected: (_) => setState(() => _showMg = true),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                ActualVsTargetChart(summaries: chartSummaries, showMg: _showMg),
-                const SizedBox(height: 8),
-                const Text(
-                  'Amber line = target. Gray bars = untracked days (never treated as zero use).',
-                  style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Status Calendar
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Daily Tracking Calendar',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                TrackingStatusCalendar(
-                  summaries: summaries,
-                  selectedDateKey: activeDateKey,
-                  onSelectDate: (k) => setState(() => _selectedDateKey = k),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Selected Day Event History & Retrospective Editing
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text(
-              'History • $activeDateKey',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton(
-                  onPressed: () => _showWellnessDialog(context, activeDateKey),
-                  child: const Text('Wellness'),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      _showAddRetrospectiveDialog(context, activeDateKey),
-                  child: const Text('+ Add'),
-                ),
-              ],
-            ),
-          ],
-        ),
-        if (dayRecord != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              'Status: ${dayRecord.status.label}'
-              '${dayRecord.oralComfortRating != null ? ' • Oral comfort ${dayRecord.oralComfortRating}/5' : ''}'
-              '${dayRecord.sleepRating != null ? ' • Sleep ${dayRecord.sleepRating}/5' : ''}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppTheme.textSecondary,
+                  ),
+                ],
               ),
             ),
           ),
-        if (dayEvents.isEmpty)
+          const SizedBox(height: 16),
+
+          // Status Calendar
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -376,105 +377,212 @@ class _ProgressTabState extends State<ProgressTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'No pouch events logged on this date.',
-                    style: TextStyle(color: AppTheme.textSecondary),
+                    'Daily Tracking Calendar',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: () => c.setDayStatus(
-                      activeDateKey,
-                      DayTrackingStatus.confirmedZero,
-                    ),
-                    child: const Text('Confirm Zero-Use for This Date'),
+                  TrackingStatusCalendar(
+                    summaries: summaries,
+                    selectedDateKey: activeDateKey,
+                    onSelectDate: (k) => setState(() => _selectedDateKey = k),
                   ),
                 ],
               ),
             ),
-          )
-        else
-          for (final ev in dayEvents)
+          ),
+          const SizedBox(height: 16),
+
+          // Selected Day Event History & Retrospective Editing
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Text(
+                'History • $activeDateKey',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: () =>
+                        _showWellnessDialog(context, activeDateKey),
+                    child: const Text('Wellness'),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        _showAddRetrospectiveDialog(context, activeDateKey),
+                    child: const Text('+ Add'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (dayRecord != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Status: ${dayRecord.status.label}'
+                '${dayRecord.oralComfortRating != null ? ' • Oral comfort ${dayRecord.oralComfortRating}/5' : ''}'
+                '${dayRecord.sleepRating != null ? ' • Sleep ${dayRecord.sleepRating}/5' : ''}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+            ),
+          if (dayEvents.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'No pouch events logged on this date.',
+                      style: TextStyle(color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: () => c.setDayStatus(
+                        activeDateKey,
+                        DayTrackingStatus.confirmedZero,
+                      ),
+                      child: const Text('Confirm Zero-Use for This Date'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            for (final ev in dayEvents)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ListTile(
+                    title: Text(
+                      '${ev.productNameSnapshot ?? 'Pouch'} • '
+                      '${ev.quantity}x ${ev.mgPerPouch} mg'
+                      '${ev.isLegacyAggregate ? ' (Legacy daily total)' : ''}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Est. ${profile.currencySymbol}${ev.estimatedCost.toStringAsFixed(2)}'
+                      '${ev.triggerLabel != null ? ' • ${ev.triggerLabel}' : ''}',
+                      style: const TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Delete entry',
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppTheme.coral,
+                      ),
+                      onPressed: () => c.deletePouchEvent(ev.id),
+                    ),
+                  ),
+                ),
+              ),
+
+          const SizedBox(height: 18),
+          const Text(
+            'Behavioral Milestones & Sourced Education',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Based on confirmed nicotine-free days. Educational summaries cite general cessation guidance and do not guarantee individual biological recovery timelines.',
+            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          for (final m in MetricsEngine.educationalMilestones)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Card(
                 child: ListTile(
-                  title: Text(
-                    '${ev.productNameSnapshot ?? 'Pouch'} • '
-                    '${ev.quantity}x ${ev.mgPerPouch} mg'
-                    '${ev.isLegacyAggregate ? ' (Legacy daily total)' : ''}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+                  leading: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: DepouchMotionView(
+                      assetId: DepouchMotionAsset.milestoneRelease.id,
+                      assetPath: DepouchMotionAsset.milestoneRelease.assetPath,
+                      artboardName:
+                          DepouchMotionAsset.milestoneRelease.artboardName,
+                      stateMachineName:
+                          DepouchMotionAsset.milestoneRelease.stateMachineName,
+                      fit: Fit.contain,
+                      onBind: (vm, reduced) {
+                        final unlocked =
+                            snap.confirmedZeroDaysCount >=
+                            m.requiredConfirmedZeroDays;
+                        final tier = m.requiredConfirmedZeroDays <= 1
+                            ? 'day1'
+                            : (m.requiredConfirmedZeroDays <= 3
+                                  ? 'day3'
+                                  : (m.requiredConfirmedZeroDays <= 7
+                                        ? 'day7'
+                                        : (m.requiredConfirmedZeroDays <= 14
+                                              ? 'day14'
+                                              : 'day30')));
+                        final w = MotionBindingWriter(vm);
+                        w.setEnum('milestoneTier', tier);
+                        w.setBool('isUnlocked', unlocked);
+                        w.setNumber(
+                          'confirmedZeroDays',
+                          snap.confirmedZeroDaysCount.toDouble(),
+                        );
+                        w.setBool('isPaused', false);
+                        w.setBool('reducedMotion', reduced);
+                        return w.missing;
+                      },
+                      fallbackBuilder: (_) => Icon(
+                        snap.confirmedZeroDaysCount >=
+                                m.requiredConfirmedZeroDays
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color:
+                            snap.confirmedZeroDaysCount >=
+                                m.requiredConfirmedZeroDays
+                            ? AppTheme.mint
+                            : AppTheme.textSecondary,
+                      ),
                     ),
                   ),
+                  title: Text(
+                    m.title,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                   subtitle: Text(
-                    'Est. ${profile.currencySymbol}${ev.estimatedCost.toStringAsFixed(2)}'
-                    '${ev.triggerLabel != null ? ' • ${ev.triggerLabel}' : ''}',
+                    '${m.summary}\n${m.evidenceNote} (${m.sourceLabel})',
                     style: const TextStyle(
+                      fontSize: 12,
                       color: AppTheme.textSecondary,
-                      fontSize: 12.5,
+                      height: 1.35,
                     ),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Delete entry',
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      color: AppTheme.coral,
+                    tooltip: 'Open source',
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    onPressed: () => launchUrl(
+                      Uri.parse(m.sourceUrl),
+                      mode: LaunchMode.externalApplication,
                     ),
-                    onPressed: () => c.deletePouchEvent(ev.id),
                   ),
                 ),
               ),
             ),
-
-        const SizedBox(height: 18),
-        const Text(
-          'Behavioral Milestones & Sourced Education',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Based on confirmed nicotine-free days. Educational summaries cite general cessation guidance and do not guarantee individual biological recovery timelines.',
-          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-        ),
-        const SizedBox(height: 10),
-        for (final m in MetricsEngine.educationalMilestones)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: ListTile(
-                leading: Icon(
-                  snap.confirmedZeroDaysCount >= m.requiredConfirmedZeroDays
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  color:
-                      snap.confirmedZeroDaysCount >= m.requiredConfirmedZeroDays
-                      ? AppTheme.mint
-                      : AppTheme.textSecondary,
-                ),
-                title: Text(
-                  m.title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  '${m.summary}\n${m.evidenceNote} (${m.sourceLabel})',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textSecondary,
-                    height: 1.35,
-                  ),
-                ),
-                trailing: IconButton(
-                  tooltip: 'Open source',
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  onPressed: () => launchUrl(
-                    Uri.parse(m.sourceUrl),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -1,0 +1,127 @@
+import 'package:depouch/motion/depouch_motion_contracts.dart';
+import 'package:depouch/motion/depouch_motion_view.dart';
+import 'package:depouch/motion/motion_diagnostics.dart';
+import 'package:depouch/motion/motion_gallery_screen.dart';
+import 'package:depouch/motion/rive_runtime_service.dart';
+import 'package:depouch/theme/app_theme.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  test('DepouchMotionAsset registry covers all 12 consolidated artboards', () {
+    expect(DepouchMotionAsset.values.length, 12);
+    final gpuAssets = DepouchMotionAsset.values
+        .where((a) => a.usesGpuCanvas)
+        .toList();
+    expect(gpuAssets.length, 5);
+    expect(
+      gpuAssets.map((a) => a.artboardName),
+      containsAll([
+        'PouchDissolution',
+        'CravingWave',
+        'CopingLab',
+        'FreedomIdentity',
+        'LaunchSplash',
+      ]),
+    );
+  });
+
+  testWidgets(
+    'DepouchMotionView renders fallback cleanly when native unavailable',
+    (tester) async {
+      RiveRuntimeService.instance.resetForTesting();
+      MotionDiagnostics.instance.clearSurfaces();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: Scaffold(
+            body: DepouchMotionView(
+              assetId: DepouchMotionAsset.dailyBudgetRing.id,
+              assetPath: DepouchMotionAsset.dailyBudgetRing.assetPath,
+              artboardName: DepouchMotionAsset.dailyBudgetRing.artboardName,
+              stateMachineName:
+                  DepouchMotionAsset.dailyBudgetRing.stateMachineName,
+              fallbackBuilder: (_) => const Text('Fallback Active'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('Fallback Active'), findsOneWidget);
+    },
+  );
+
+  testWidgets('MotionGalleryScreen renders asset selector and diagnostics', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.dark, home: const MotionGalleryScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('UNBOUND Motion Gallery (Dev)'), findsOneWidget);
+    expect(find.text('Interactive Bindings'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Runtime Diagnostics'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Runtime Diagnostics'), findsOneWidget);
+  });
+
+  testWidgets('DepouchMotionView invokes onFallback for splash and rehearsal', (
+    tester,
+  ) async {
+    RiveRuntimeService.instance.resetForTesting();
+    MotionDiagnostics.instance.clearSurfaces();
+
+    var splashFallbackCalled = false;
+    var rehearsalFallbackCalled = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: Column(
+            children: [
+              Expanded(
+                child: DepouchMotionView(
+                  assetId: DepouchMotionAsset.launchSplash.id,
+                  assetPath: DepouchMotionAsset.launchSplash.assetPath,
+                  artboardName: DepouchMotionAsset.launchSplash.artboardName,
+                  stateMachineName:
+                      DepouchMotionAsset.launchSplash.stateMachineName,
+                  onFallback: () => splashFallbackCalled = true,
+                  fallbackBuilder: (_) => const Text('Splash Fallback'),
+                ),
+              ),
+              Expanded(
+                child: DepouchMotionView(
+                  assetId: DepouchMotionAsset.freedomRehearsal.id,
+                  assetPath: DepouchMotionAsset.freedomRehearsal.assetPath,
+                  artboardName:
+                      DepouchMotionAsset.freedomRehearsal.artboardName,
+                  stateMachineName:
+                      DepouchMotionAsset.freedomRehearsal.stateMachineName,
+                  onFallback: () => rehearsalFallbackCalled = true,
+                  fallbackBuilder: (_) => const Text('Rehearsal Fallback'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.runAsync(
+      () => RiveRuntimeService.instance.ensureInitialized(),
+    );
+    await tester.pumpAndSettle();
+    expect(splashFallbackCalled, isTrue);
+    expect(rehearsalFallbackCalled, isTrue);
+    expect(find.text('Splash Fallback'), findsOneWidget);
+    expect(find.text('Rehearsal Fallback'), findsOneWidget);
+  });
+}

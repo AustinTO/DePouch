@@ -1,32 +1,46 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Cohesive dark and light themes for DePouch (S07.1).
-/// High-contrast surfaces, clear primary actions, and native Flutter components.
+/// Cohesive UNBOUND dark theme for DePouch: Obsidian, Porcelain, Cyan,
+/// Magenta, and Deep Violet (with S07 contrast, NavigationBar, SnackBar,
+/// and Chip checkmark fixes).
 class AppTheme {
-  static const Color bg = Color(0xFF0A0F14);
-  static const Color surface = Color(0xFF131B22);
-  static const Color surfaceElevated = Color(0xFF1B2631);
-  static const Color border = Color(0xFF263442);
-  static const Color mint = Color(0xFF2EE59D);
-  static const Color mintDim = Color(0x222EE59D);
-  static const Color coral = Color(0xFFFF6B6B);
-  static const Color coralDim = Color(0x22FF6B6B);
+  static const Color bg = Color(0xFF050505);
+  static const Color surface = Color(0xFF0C0C12);
+  static const Color surfaceElevated = Color(0xFF15151F);
+  static const Color surfaceGlass = Color(0xC71E1E2C);
+  static const Color border = Color(0xFF27273A);
+
+  // UNBOUND core accents
+  static const Color cyan = Color(0xFF00D4ED);
+  static const Color cyanDim = Color(0x2800D4ED);
+  static const Color magenta = Color(0xFFF500A4);
+  static const Color magentaDim = Color(0x28F500A4);
+  static const Color violet = Color(0xFF8260C9);
+  static const Color violetDim = Color(0x288260C9);
+
+  // Semantic aliases (keeps existing screens cohesive with UNBOUND palette)
+  static const Color mint = cyan;
+  static const Color mintDim = cyanDim;
+  static const Color coral = magenta;
+  static const Color coralDim = magentaDim;
   static const Color amber = Color(0xFFFFB84D);
   static const Color amberDim = Color(0x22FFB84D);
-  static const Color sky = Color(0xFF56B4FF);
-  static const Color skyDim = Color(0x2256B4FF);
-  static const Color textPrimary = Color(0xFFF3F7FA);
-  static const Color textSecondary = Color(0xFF9EB0C0);
+  static const Color sky = violet;
+  static const Color skyDim = violetDim;
+
+  static const Color textPrimary = Color(0xFFF5F5F5);
+  static const Color textSecondary = Color(0xFF9EA3B8);
 
   static ThemeData get dark {
     return ThemeData(
       brightness: Brightness.dark,
       scaffoldBackgroundColor: bg,
       colorScheme: const ColorScheme.dark(
-        primary: mint,
-        secondary: sky,
+        primary: cyan,
+        secondary: violet,
+        tertiary: magenta,
         surface: surface,
-        error: coral,
+        error: magenta,
       ),
       cardTheme: CardThemeData(
         color: surface,
@@ -49,10 +63,44 @@ class AppTheme {
           letterSpacing: -0.3,
         ),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surface,
+        indicatorColor: cyanDim,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: cyan, size: 24);
+          }
+          return const IconThemeData(color: textSecondary, size: 22);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const TextStyle(
+              color: cyan,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            );
+          }
+          return const TextStyle(
+            color: textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          );
+        }),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: surfaceElevated,
+        contentTextStyle: const TextStyle(color: textPrimary, fontSize: 13.5),
+        actionTextColor: cyan,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: border),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: mint,
-          foregroundColor: const Color(0xFF05130D),
+          backgroundColor: cyan,
+          foregroundColor: const Color(0xFF050505),
           minimumSize: const Size(double.infinity, 52),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -86,12 +134,13 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: mint, width: 1.5),
+          borderSide: const BorderSide(color: cyan, width: 1.5),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: surfaceElevated,
-        selectedColor: mintDim,
+        selectedColor: cyanDim,
+        checkmarkColor: cyan,
         side: const BorderSide(color: border),
         labelStyle: const TextStyle(color: textPrimary, fontSize: 13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

@@ -87,27 +87,39 @@ class _MainShellState extends State<MainShell> {
             child: IndexedStack(
               index: _tab,
               children: [
-                TodayTab(
-                  controller: widget.controller,
-                  onOpenSos: () => _openSos(),
-                  onOpenPaywall: _openPaywall,
-                  onOpenSettings: _openSettings,
-                  onJumpToTab: (idx) => setState(() => _tab = idx),
-                ),
-                PlanTab(
-                  controller: widget.controller,
-                  onOpenPaywall: _openPaywall,
-                ),
-                HabitsTab(
-                  controller: widget.controller,
-                  onOpenPaywall: _openPaywall,
-                  onLaunchExperimentSos: (strat, ctx, exp) => _openSos(
-                    strategyId: strat,
-                    contextId: ctx,
-                    isExperiment: exp,
+                TickerMode(
+                  enabled: _tab == 0,
+                  child: TodayTab(
+                    controller: widget.controller,
+                    onOpenSos: () => _openSos(),
+                    onOpenPaywall: _openPaywall,
+                    onOpenSettings: _openSettings,
+                    onJumpToTab: (idx) => setState(() => _tab = idx),
                   ),
                 ),
-                ProgressTab(controller: widget.controller),
+                TickerMode(
+                  enabled: _tab == 1,
+                  child: PlanTab(
+                    controller: widget.controller,
+                    onOpenPaywall: _openPaywall,
+                  ),
+                ),
+                TickerMode(
+                  enabled: _tab == 2,
+                  child: HabitsTab(
+                    controller: widget.controller,
+                    onOpenPaywall: _openPaywall,
+                    onLaunchExperimentSos: (strat, ctx, exp) => _openSos(
+                      strategyId: strat,
+                      contextId: ctx,
+                      isExperiment: exp,
+                    ),
+                  ),
+                ),
+                TickerMode(
+                  enabled: _tab == 3,
+                  child: ProgressTab(controller: widget.controller),
+                ),
               ],
             ),
           ),
@@ -115,7 +127,10 @@ class _MainShellState extends State<MainShell> {
             backgroundColor: AppTheme.surface,
             indicatorColor: AppTheme.mintDim,
             selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
+            onDestinationSelected: (i) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              setState(() => _tab = i);
+            },
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.today_rounded),

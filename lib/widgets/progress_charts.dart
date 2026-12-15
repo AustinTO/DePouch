@@ -104,27 +104,32 @@ class _DayBar extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final maxH = constraints.maxHeight;
-              return Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    height: maxH * heightFraction,
-                    decoration: BoxDecoration(
-                      color: barColor.withValues(
-                        alpha: isUntracked ? 0.35 : 0.85,
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 32),
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        height: maxH * heightFraction,
+                        decoration: BoxDecoration(
+                          color: barColor.withValues(
+                            alpha: isUntracked ? 0.35 : 0.85,
+                          ),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
+                      if (targetFraction != null)
+                        Positioned(
+                          bottom: (maxH * targetFraction).clamp(0.0, maxH - 2),
+                          left: 0,
+                          right: 0,
+                          child: Container(height: 2, color: AppTheme.amber),
+                        ),
+                    ],
                   ),
-                  if (targetFraction != null)
-                    Positioned(
-                      bottom: (maxH * targetFraction).clamp(0.0, maxH - 2),
-                      left: 0,
-                      right: 0,
-                      child: Container(height: 2, color: AppTheme.amber),
-                    ),
-                ],
+                ),
               );
             },
           ),

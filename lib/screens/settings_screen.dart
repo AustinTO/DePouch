@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/product_profile.dart';
+import '../motion/motion_gallery_screen.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 
@@ -235,7 +237,9 @@ class SettingsScreen extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    'Status: ${ent.snapshot.status.name} (${ent.snapshot.source})',
+                    ent.isPro
+                        ? 'Subscription active'
+                        : 'Free plan • Upgrade anytime',
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppTheme.textSecondary,
@@ -400,9 +404,7 @@ class SettingsScreen extends StatelessWidget {
                       title: const Text('Privacy Policy'),
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                       onTap: () => launchUrl(
-                        Uri.parse(
-                          'https://depouch.app.puphr.com/privacy/',
-                        ),
+                        Uri.parse('https://depouch.app.puphr.com/privacy/'),
                         mode: LaunchMode.externalApplication,
                       ),
                     ),
@@ -412,12 +414,29 @@ class SettingsScreen extends StatelessWidget {
                       subtitle: const Text('austin@puphr.com'),
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                       onTap: () => launchUrl(
-                        Uri.parse(
-                          'https://depouch.app.puphr.com/support/',
-                        ),
+                        Uri.parse('https://depouch.app.puphr.com/support/'),
                         mode: LaunchMode.externalApplication,
                       ),
                     ),
+                    if (kDebugMode) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: Color(0xFF00D4ED),
+                        ),
+                        title: const Text('UNBOUND Motion Gallery (Dev)'),
+                        subtitle: const Text(
+                          'Inspect Rive assets, bindings, and diagnostics',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MotionGalleryScreen(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
