@@ -1,6 +1,8 @@
 # DePouch — Implementation Status Ledger
 
-**Audited Baseline Commit:** `3f67efd54725d5a0da4f3c7c9c467cf6ac3690c4` (2026-12-14)
+**Audited Baseline Commit:** `3f67efd54725d5a0da4f3c7c9c467cf6ac3690c4` (2026-12-14)  
+**Latest Implementation Commit:** `21b63bd` (2026-12-15 — S08A + S03/S03B)  
+**Rebuild Hold:** **No Codemagic or store rebuilds will be triggered until agents verify everything live on a connected physical device.**
 **Application Identifier:** `com.puphr.depouch`
 **Apple App Store ID:** `6846341479` (verified via `asc apps list`)
 **Codemagic App ID:** `6b1ce7d4763a12f7307c5e39` (linked to `AustinTO/DePouch.git`)
@@ -73,7 +75,7 @@
 |---|---|---|---|
 | S08.1–S08.2, S08.6–S08.7 Automated unit/widget/a11y suite & claims/privacy audit | Verified | Main | `dart format`, `flutter analyze` (0 issues), `flutter test` (28/28 passed). |
 | S08A Motion, Habit Atlas & Lifecycle Fixes | Verified (automated) | Main | Fixed `RiveNative.init()` (`RiveNativeReady` pattern check) + `Factory.rive.isSupported`, eliminated duplicate `advanceAndApply` in `DepouchMotionView`, distinguished `attemptedFrames` vs `advanceFrames` via `stateMachine.addAdvanceRequestListener`, enforced `reducedMotion` & `TickerMode` & `AppLifecycleState` gating, aligned `HabitAtlasCanvas` to 8 nodes matching Rive `HabitAtlas` with always-aligned `_AtlasLinksPainter`, added interactive `TactileCopingFallback` for all 4 modes, reduced launch splash ceiling to 1200ms (`100ms` reduced motion), and enforced exact `pro` entitlement + foreground/expiration refresh. |
-| S08.3–S08.5 Physical-device QA, signed CI IPA & Sandbox revalidation | Blocked (external) | Operator | Physical iOS device not attached (`lsusb` shows 0 Apple devices, `usbmuxd` inactive); `adb devices` empty and no Android SDK system images installed (`~/Android/Sdk/system-images` absent). Codemagic `ios-release` trigger pending push & operator run. |
+| S08.3–S08.5 Physical-device QA, signed CI IPA & Sandbox revalidation | Blocked (external) / Rebuild held | Operator | Physical iOS device not attached (`lsusb` shows 0 Apple devices, `usbmuxd` inactive); `adb devices` empty and no Android SDK system images installed (`~/Android/Sdk/system-images` absent). **Hold:** Do not trigger Codemagic `ios-release` or store rebuilds until live on-device verification is completed. |
 
 ### Sprint S09 — Marketing assets, ASO and website
 | Item | Status | Owner | Evidence / Notes |

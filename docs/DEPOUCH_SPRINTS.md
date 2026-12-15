@@ -15,6 +15,7 @@
 - Keep `docs/IMPLEMENTATION_STATUS.md` updated with sprint/item status (`Not started`, `In progress`, `Blocked`, `Verified`), commit SHAs, test results, and unresolved blockers.
 - Before marking any item verified, implement it, run `dart format`, `flutter analyze`, and `flutter test`, and inspect the resulting behavior on-device where applicable.
 - Maintain the **UNBOUND Rive Motion System** (`lib/motion/`, `assets/rive/`, `Factory.rive.isSupported` gating + native Flutter fallbacks, SwiftPM + `nm -gU` symbol verification in `codemagic.yaml`).
+- **Rebuild Hold:** Do not trigger Codemagic or store rebuilds until agents have verified everything live on a connected physical device.
 - Do not make spending commitments, alter live pricing, or activate paid ad campaigns without explicit operator authorization.
 
 ---
@@ -43,8 +44,8 @@
 ## S08 — Release candidate QA (Remaining)
 
 - [x] S08A — **Motion, Habit Atlas & Lifecycle Fixes**: Fixed `RiveNative.init()` (`RiveNativeReady`) + `Factory.rive.isSupported`, removed duplicate `advanceAndApply` in `DepouchMotionView`, distinguished `attemptedFrames` vs `advanceFrames`, gated tickers on `reducedMotion`/`TickerMode`/`AppLifecycleState`, aligned `HabitAtlasCanvas` to 8 nodes, added interactive `TactileCopingFallback`, reduced splash ceiling, and enforced exact `pro` entitlement + foreground/expiration refresh. *(Verified via `flutter analyze` and 38/38 `flutter test`; physical iOS/Android device verification pending device connection.)*
-- [ ] S08.3 — Re-run physical-device QA via WebDriverAgent on the attached iPad (`iPad11,3`, iPadOS `26.7.3`) and Android once the post-S08A/S03 release candidate is installed: verify live Rive `.riv` rendering across all 12 artboards, 4 tactile coping modes, offline use, notifications, storage, and purchase/restore. Record device, OS, build number, and results.
-- [ ] S08.4 — Build signed iOS IPA via Codemagic (`ios-release`, `codemagic.yaml`, SwiftPM + `rive_native` `_loadRiveFile`/`_makeFlutterFactory` symbol check) and signed Android AAB. Verify version/build number, app identifiers, production config, and upload to TestFlight / Play Internal Testing.
+- [ ] S08.3 — Re-run physical-device QA via WebDriverAgent on the attached iPad (`iPad11,3`, iPadOS `26.7.3`) and Android: verify live Rive `.riv` rendering across all 12 artboards, 4 tactile coping modes, offline use, notifications, storage, and purchase/restore. Record device, OS, build number, and results **before** triggering any new release build.
+- [ ] S08.4 — *(Held until S08.3 live device verification completes)* Build signed iOS IPA via Codemagic (`ios-release`, `codemagic.yaml`, SwiftPM + `rive_native` `_loadRiveFile`/`_makeFlutterFactory` symbol check) and signed Android AAB. Verify version/build number, app identifiers, production config, and upload to TestFlight / Play Internal Testing.
 - [ ] S08.5 — Revalidate S03 entitlement gating on the release candidate across all premium entry points and expired/unknown/offline states.
 
 **Release gate:** No known critical crash, data loss, inaccurate progress, broken purchase flow, Rive native symbol failure, or UI clipping/contrast defect. Automated tests (`dart format`, `flutter analyze`, `flutter test`) and physical-device smoke tests pass on the release candidate.
@@ -60,7 +61,7 @@
 ## S10 — Store submission and release verification (Remaining)
 
 - [ ] S10.1 — ASC: verify agreements, tax/banking status, age rating, privacy declarations, encryption answers, and review screenshots on `6846341479`.
-- [ ] S10.2 — Select the verified post-S07/Rive TestFlight build in ASC and attach `com.puphr.depouch.pro.annual` and `com.puphr.depouch.pro.weekly` to the version submission.
+- [ ] S10.2 — Select the verified post-S08A/S03 TestFlight build in ASC and attach `com.puphr.depouch.pro.weekly`, `com.puphr.depouch.pro.monthly`, and `com.puphr.depouch.pro.annual` (with 7-day introductory free trial) to the version submission.
 - [ ] S10.4 — Prepare a physical-device screen recording of the release candidate if helpful for App Review.
 - [ ] S10.5 — Play: upload Play Service Account JSON to RevenueCat (`app910e90f496`), upload required Play visual assets (`screenshots/play/icon_512.png`, `screenshots/play/feature_graphic_1024x500.png`, release screenshots), and promote/submit `4974631265424926476` to the appropriate track.
 - [ ] S10.6 — Submit both stores via authorized workflows and record actual submission status, date, version/build numbers, and included products.
