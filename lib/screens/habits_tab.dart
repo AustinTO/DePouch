@@ -8,6 +8,7 @@ import '../services/craving_intelligence_service.dart';
 import '../services/entitlement_service.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/habit_association_visuals.dart';
 import '../widgets/habit_atlas_canvas.dart';
 import '../widgets/responsive_center.dart';
 
@@ -260,14 +261,7 @@ class _HabitsTabState extends State<HabitsTab> {
                     child: Card(
                       child: ListTile(
                         selected: ctx.id == selectedCtx?.id,
-                        leading: Icon(
-                          ctx.everReclaimed
-                              ? Icons.verified_rounded
-                              : Icons.circle_outlined,
-                          color: HabitAtlasCanvas.colorForState(
-                            ctx.progressionState,
-                          ),
-                        ),
+                        leading: RoutineAvatar(routine: ctx, size: 40),
                         title: Text(
                           ctx.name,
                           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -297,6 +291,8 @@ class _HabitsTabState extends State<HabitsTab> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        RoutineAvatar(routine: selectedCtx, size: 44),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             selectedCtx.name,
@@ -330,7 +326,27 @@ class _HabitsTabState extends State<HabitsTab> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    RoutineProgressionStepper(state: selectedEvidence.state),
+                    const SizedBox(height: 10),
+                    ExperienceRatioBar(
+                      noUseCount: selectedEvidence.noUseCount,
+                      usedCount: selectedEvidence.usedCount,
+                      unknownCount: selectedEvidence.unknownCount,
+                    ),
                     const SizedBox(height: 6),
+                    Text(
+                      selectedEvidence.totalExperiences == 0
+                          ? 'No routine experiences logged yet'
+                          : '${selectedEvidence.noUseCount} nicotine-free • '
+                                '${selectedEvidence.usedCount} used'
+                                '${selectedEvidence.averageCravingIntensity != null ? ' • Avg urge ${selectedEvidence.averageCravingIntensity!.toStringAsFixed(1)}/10' : ''}',
+                      style: const TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       selectedEvidence.basisExplanation,
                       style: const TextStyle(
@@ -375,6 +391,17 @@ class _HabitsTabState extends State<HabitsTab> {
               ),
             ),
           ],
+
+          // Habit Association Breakdown (S12.2)
+          const SizedBox(height: 14),
+          HabitAssociationBreakdownCard(
+            contexts: contexts,
+            evidenceByContext: evidenceMap,
+            pouchEvents: c.events,
+            selectedContextId: selectedCtx?.id,
+            onSelectContext: (ctx) =>
+                setState(() => _selectedContextId = ctx.id),
+          ),
 
           // Personal Coping Playbook (S06.2–S06.3)
           const SizedBox(height: 20),

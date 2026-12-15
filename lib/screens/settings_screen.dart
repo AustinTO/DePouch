@@ -418,7 +418,8 @@ class SettingsScreen extends StatelessWidget {
                         mode: LaunchMode.externalApplication,
                       ),
                     ),
-                    if (kDebugMode) ...[
+                    if (kDebugMode ||
+                        const bool.fromEnvironment('DEPOUCH_DIAGNOSTICS')) ...[
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(

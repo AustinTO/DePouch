@@ -115,7 +115,10 @@ void main() {
       expect(find.text('Your starting plan'), findsOneWidget);
       await tester.runAsync(() async {
         await tester.tap(find.text('Start My Plan'));
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        for (var i = 0; i < 40 && controller.profile == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pumpAndSettle();
 
