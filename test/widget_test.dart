@@ -98,6 +98,9 @@ void main() {
       );
       final (controller, db, dir) = setup!;
       addTearDown(() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         controller.entitlements.dispose();
         controller.dispose();
         await tester.runAsync(() => db.close());
@@ -148,7 +151,7 @@ void main() {
       // 1-tap default pouch log
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const Key('log_default_pouch_btn')));
-        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await Future<void>.delayed(const Duration(milliseconds: 250));
       });
       await tester.pumpAndSettle();
       expect(controller.events.length, 1);
@@ -156,7 +159,7 @@ void main() {
       // Immediate Undo
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const Key('undo_pouch_btn')));
-        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await Future<void>.delayed(const Duration(milliseconds: 250));
       });
       await tester.pumpAndSettle();
       expect(controller.events.length, 0);
@@ -219,6 +222,9 @@ void main() {
       );
       final (controller, db, dir) = setup!;
       addTearDown(() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         controller.entitlements.dispose();
         controller.dispose();
         await tester.runAsync(() => db.close());
@@ -271,6 +277,9 @@ void main() {
       );
       final (controller, db, dir) = setup!;
       addTearDown(() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         controller.entitlements.dispose();
         controller.dispose();
         await tester.runAsync(() => db.close());

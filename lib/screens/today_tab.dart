@@ -47,6 +47,7 @@ class _TodayTabState extends State<TodayTab> {
   int _appliedRehearsalCompleteSeq = 0;
   String? _selectedCueId;
   bool _showAllTodayLogs = false;
+  bool _logBusy = false;
 
   AppController get controller => widget.controller;
   VoidCallback get onOpenSos => widget.onOpenSos;
@@ -85,52 +86,64 @@ class _TodayTabState extends State<TodayTab> {
     DateTime? occurredAtLocal,
     String? notes,
   }) async {
+    if (_logBusy) return;
+    _logBusy = true;
     HapticFeedback.lightImpact();
-    final cueId = triggerContextId ?? _selectedCueId;
-    String? cueLabel = triggerLabel;
-    if (cueId != null && cueLabel == null) {
-      for (final c in controller.habitContexts) {
-        if (c.id == cueId) {
-          cueLabel = c.name;
-          break;
+    try {
+      final cueId = triggerContextId ?? _selectedCueId;
+      String? cueLabel = triggerLabel;
+      if (cueId != null && cueLabel == null) {
+        for (final c in controller.habitContexts) {
+          if (c.id == cueId) {
+            cueLabel = c.name;
+            break;
+          }
         }
       }
-    }
-    final event = await controller.logQuickPouch(
-      productOverride: product,
-      mgOverride: mgOverride,
-      quantity: quantity,
-      triggerContextId: cueId,
-      triggerLabel: cueLabel,
-      occurredAtLocal: occurredAtLocal,
-      notes: notes,
-    );
-    if (!mounted || event == null) return;
-    setState(() {
-      _logPulseSeq++;
-      _selectedCueId = null;
-    });
-    if (!context.mounted) return;
-    final name = event.productNameSnapshot ?? _formatMg(event.mgPerPouch);
-    final mgText = _formatMg(event.mgPerPouch);
-    final label = name.toLowerCase().contains('mg') ? name : '$name ($mgText)';
-    final qtyPrefix = event.quantity > 1 ? '${event.quantity}× ' : '';
-    final cueSuffix = cueLabel != null ? ' • $cueLabel' : '';
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 3),
-          content: Text('Logged $qtyPrefix$label$cueSuffix'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () async {
-              await controller.undoLastPouch();
-              if (mounted) setState(() => _undoPulseSeq++);
-            },
-          ),
-        ),
+      final event = await controller.logQuickPouch(
+        productOverride: product,
+        mgOverride: mgOverride,
+        quantity: quantity,
+        triggerContextId: cueId,
+        triggerLabel: cueLabel,
+        occurredAtLocal: occurredAtLocal,
+        notes: notes,
       );
+      if (!mounted || event == null) return;
+      setState(() {
+        _logPulseSeq++;
+        _selectedCueId = null;
+      });
+      if (!context.mounted) return;
+      final name = event.productNameSnapshot ?? _formatMg(event.mgPerPouch);
+      final mgText = _formatMg(event.mgPerPouch);
+      final label = name.toLowerCase().contains('mg') ? name : '$name ($mgText)';
+      final qtyPrefix = event.quantity > 1 ? '${event.quantity}× ' : '';
+      final cueSuffix = cueLabel != null ? ' • $cueLabel' : '';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 3),
+            content: Text('Logged $qtyPrefix$label$cueSuffix'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () async {
+                if (_logBusy) return;
+                _logBusy = true;
+                try {
+                  await controller.undoLastPouch();
+                  if (mounted) setState(() => _undoPulseSeq++);
+                } finally {
+                  _logBusy = false;
+                }
+              },
+            ),
+          ),
+        );
+    } finally {
+      _logBusy = false;
+    }
   }
 
   Future<void> _openDetailedLogSheet(BuildContext context) async {
@@ -743,8 +756,14 @@ class _TodayTabState extends State<TodayTab> {
                         OutlinedButton(
                           key: const Key('undo_pouch_btn'),
                           onPressed: () async {
-                            await controller.undoLastPouch();
-                            if (mounted) setState(() => _undoPulseSeq++);
+                            if (_logBusy) return;
+                            _logBusy = true;
+                            try {
+                              await controller.undoLastPouch();
+                              if (mounted) setState(() => _undoPulseSeq++);
+                            } finally {
+                              _logBusy = false;
+                            }
                           },
                           child: const Text('Undo'),
                         ),
