@@ -24,6 +24,10 @@ definitions:
           --type IOS_APP_STORE \
           --certificate-key="$CERTIFICATE_PRIVATE_KEY" \
           --create
+        app-store-connect fetch-signing-files "com.puphr.depouch.watchkitapp" \
+          --type IOS_APP_STORE \
+          --certificate-key="$CERTIFICATE_PRIVATE_KEY" \
+          --create
         keychain add-certificates
     - name: Configure SwiftPM, enforce lockfile, and run tests
       script: |

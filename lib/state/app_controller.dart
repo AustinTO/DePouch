@@ -14,6 +14,7 @@ import '../services/entitlement_service.dart';
 import '../services/habit_atlas_service.dart';
 import '../services/metrics_engine.dart';
 import '../services/notification_service.dart';
+import '../services/watch_sync_service.dart';
 
 /// Central local-first application controller coordinating persistence,
 /// verified entitlements, reminders, and S01–S06 domain engines.
@@ -215,6 +216,18 @@ class AppController extends ChangeNotifier {
     _loading = true;
     notifyListeners();
 
+    WatchSyncService.instance.attach(
+      onLogPouch: ({triggerContextId, triggerLabel, occurredAtLocal}) async {
+        await logQuickPouch(
+          triggerContextId: triggerContextId,
+          triggerLabel: triggerLabel,
+          occurredAtLocal: occurredAtLocal,
+        );
+      },
+      onUndoLastPouch: undoLastPouch,
+      onRequestSync: syncWatchState,
+    );
+
     try {
       await repository.migrateLegacySharedPreferencesIfNeeded();
     } catch (_) {
@@ -264,6 +277,36 @@ class AppController extends ChangeNotifier {
     }
     _lastKnownDateKey = todayKey;
     notifyListeners();
+    syncWatchState();
+  }
+
+  /// Pushes the latest daily snapshot and quick cues to the companion Watch.
+  Future<void> syncWatchState() async {
+    final p = _profile;
+    if (p == null) return;
+    final snap = progressSnapshot;
+    if (snap == null) return;
+    final prod = defaultProduct;
+    final cues = _habitContexts
+        .take(6)
+        .map((c) => <String, dynamic>{'id': c.id, 'name': c.name})
+        .toList();
+    final lastPouchUtc = snap.timeSinceLastReportedPouch != null
+        ? nowLocal.toUtc().subtract(snap.timeSinceLastReportedPouch!)
+        : null;
+    await WatchSyncService.instance.syncState(<String, dynamic>{
+      'todayPouches': snap.todayPouches,
+      'todayTarget': snap.todayTargetPouches,
+      'todayMg': snap.todayLabeledMg,
+      'defaultProductName': prod?.name ?? 'Pouch',
+      'defaultMg': prod?.mgPerPouch ?? p.baselineMgPerPouch,
+      'canUndo': lastLoggedEvent != null,
+      'lastPouchIso': lastPouchUtc?.toIso8601String(),
+      'strategyLabel': p.strategy.label,
+      'zeroStreakDays': snap.confirmedNicotineFreeStreakDays,
+      'cues': cues,
+      'updatedAtMs': nowLocal.toUtc().millisecondsSinceEpoch,
+    });
   }
 
   // ---------------------------------------------------------------------------
