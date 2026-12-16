@@ -49,9 +49,9 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
     _showLaunchSplash = widget.controllerOverride == null;
     _splashMounted = _showLaunchSplash;
     if (_showLaunchSplash) {
-      // Safety ceiling above the 2.70s Rive splash (650ms hold + flight + impact + DE pulse)
-      // so the full sequence plays cleanly while guaranteeing fast startup.
-      _splashTimer = Timer(const Duration(milliseconds: 3300), _dismissSplash);
+      // Cold-start safety ceiling in case Rive initialization stalls;
+      // _onSplashViewModelReady tightens this to 3100ms once playback starts.
+      _splashTimer = Timer(const Duration(milliseconds: 6500), _dismissSplash);
     }
     if (widget.controllerOverride != null) {
       _controller = widget.controllerOverride!;
@@ -86,6 +86,10 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
     _splashFinishedTrigger?.removeListener(_onSplashFinishedTrigger);
     _splashFinishedTrigger = vm.trigger('finished');
     _splashFinishedTrigger?.addListener(_onSplashFinishedTrigger);
+    if (_showLaunchSplash) {
+      _splashTimer?.cancel();
+      _splashTimer = Timer(const Duration(milliseconds: 3100), _dismissSplash);
+    }
   }
 
   void _onSplashFallback() {

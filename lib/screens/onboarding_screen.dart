@@ -35,12 +35,15 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with SingleTickerProviderStateMixin {
   int _step = 0;
   bool _submitting = false;
-  int _dissolveSeq = 0;
-  int _appliedDissolveSeq = 0;
-  bool _assemblePlanTriggered = false;
+  late final AnimationController _dissolveController;
+  bool _strategySelected = false;
+  int _planPulseSeq = 0;
+  int _appliedPlanPulseSeq = 0;
+  int _lastPlanStep = 0;
 
   GoalStrategy _strategy = GoalStrategy.gradualReduction;
   int _pouchesPerDay = 8;
@@ -83,7 +86,57 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _currencies = ['USD', 'CAD', 'EUR', 'GBP', 'SEK', 'NOK', 'AUD'];
 
   @override
+  void initState() {
+    super.initState();
+    _dissolveController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 12),
+    );
+    _startSlowDissolve();
+  }
+
+  void _startSlowDissolve() {
+    _strategySelected = false;
+    _dissolveController.stop();
+    _dissolveController.value = 0.0;
+    _dissolveController.animateTo(
+      0.28,
+      duration: const Duration(seconds: 12),
+      curve: Curves.linear,
+    );
+  }
+
+  void _triggerRapidDissolve() {
+    _strategySelected = true;
+    if (_dissolveController.value >= 0.9) {
+      _dissolveController.value = 0.08;
+    }
+    _dissolveController.animateTo(
+      1.0,
+      duration: const Duration(milliseconds: 620),
+      curve: Curves.easeInCubic,
+    );
+  }
+
+  int _baselineNodeCount() {
+    final daily = (_pouchesPerDay / 3).round();
+    final strength = _mgPerPouch >= 8 ? 2 : (_mgPerPouch >= 4 ? 1 : 0);
+    final can = _pouchesPerCan >= 20 ? 1 : 0;
+    return (daily + strength + can).clamp(1, 12);
+  }
+
+  String _dissolveStageFor(double progress) {
+    if (progress <= 0.02) return 'intact';
+    if (progress < 0.2) return 'tension';
+    if (progress < 0.45) return 'separating';
+    if (progress < 0.75) return 'dissolving';
+    if (progress < 0.95) return 'released';
+    return 'dispersed';
+  }
+
+  @override
   void dispose() {
+    _dissolveController.dispose();
     _productNameController.dispose();
     _customMgController.dispose();
     super.dispose();
@@ -145,7 +198,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     if (_step > 0)
                       IconButton(
                         tooltip: 'Back',
-                        onPressed: () => setState(() => _step--),
+                        onPressed: () {
+                          setState(() => _step--);
+                          if (_step == 0) {
+                            _startSlowDissolve();
+                          } else {
+                            _planPulseSeq++;
+                          }
+                        },
                         icon: const Icon(Icons.arrow_back_rounded),
                       )
                     else
@@ -183,45 +243,57 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
                         child: _step == 0
-                            ? DepouchMotionView(
-                                assetId: DepouchMotionAsset.pouchDissolution.id,
-                                assetPath: DepouchMotionAsset
-                                    .pouchDissolution
-                                    .assetPath,
-                                artboardName: DepouchMotionAsset
-                                    .pouchDissolution
-                                    .artboardName,
-                                stateMachineName: DepouchMotionAsset
-                                    .pouchDissolution
-                                    .stateMachineName,
-                                onPointerInteraction: () {
-                                  if (mounted) {
-                                    setState(() => _dissolveSeq++);
-                                  }
+                            ? AnimatedBuilder(
+                                animation: _dissolveController,
+                                builder: (context, _) {
+                                  final p = _dissolveController.value.clamp(
+                                    0.0,
+                                    1.0,
+                                  );
+                                  return DepouchMotionView(
+                                    assetId:
+                                        DepouchMotionAsset.pouchDissolution.id,
+                                    assetPath: DepouchMotionAsset
+                                        .pouchDissolution
+                                        .assetPath,
+                                    artboardName: DepouchMotionAsset
+                                        .pouchDissolution
+                                        .artboardName,
+                                    stateMachineName: DepouchMotionAsset
+                                        .pouchDissolution
+                                        .stateMachineName,
+                                    onPointerInteraction: () {
+                                      if (mounted) {
+                                        setState(_triggerRapidDissolve);
+                                      }
+                                    },
+                                    onBind: (vm, reduced) {
+                                      final w = MotionBindingWriter(vm);
+                                      w.setEnum(
+                                        'stage',
+                                        _dissolveStageFor(p),
+                                      );
+                                      w.setNumber('dissolutionProgress', p);
+                                      w.setBool('useContinuousProgress', true);
+                                      w.setNumber(
+                                        'tensionIntensity',
+                                        _strategySelected ? 0.95 : 0.2 + p * 0.5,
+                                      );
+                                      w.setBool('interactiveScrub', true);
+                                      w.setBool('isPaused', false);
+                                      w.setBool('reducedMotion', reduced);
+                                      return w.missing;
+                                    },
+                                    fallbackBuilder: (_) =>
+                                        const UnboundStageFallback(
+                                          title: 'DePouch: UNBOUND',
+                                          subtitle:
+                                              'Release the pattern at your pace',
+                                          accent: AppTheme.cyan,
+                                          icon: Icons.grain_rounded,
+                                        ),
+                                  );
                                 },
-                                onBind: (vm, reduced) {
-                                  final w = MotionBindingWriter(vm);
-                                  w.setEnum('stage', 'separating');
-                                  w.setNumber('dissolutionProgress', 0.42);
-                                  w.setBool('useContinuousProgress', true);
-                                  w.setNumber('tensionIntensity', 0.5);
-                                  w.setBool('interactiveScrub', true);
-                                  w.setBool('isPaused', false);
-                                  w.setBool('reducedMotion', reduced);
-                                  if (_dissolveSeq > _appliedDissolveSeq) {
-                                    _appliedDissolveSeq = _dissolveSeq;
-                                    w.fireTrigger('beginDissolve');
-                                  }
-                                  return w.missing;
-                                },
-                                fallbackBuilder: (_) =>
-                                    const UnboundStageFallback(
-                                      title: 'DePouch: UNBOUND',
-                                      subtitle:
-                                          'Release the pattern at your pace',
-                                      accent: AppTheme.cyan,
-                                      icon: Icons.grain_rounded,
-                                    ),
                               )
                             : DepouchMotionView(
                                 assetId: DepouchMotionAsset.planReveal.id,
@@ -234,21 +306,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     .stateMachineName,
                                 onBind: (vm, reduced) {
                                   final w = MotionBindingWriter(vm);
-                                  w.setNumber('stepIndex', _step.toDouble());
+                                  // 2/4 (_step==1): bottom plane only + baseline node count.
+                                  // 3/4 (_step==2): all 3 planes lit + selected cue nodes.
+                                  // 4/4 (_step==3): committed seal + assemble pulse.
+                                  final visualStep = _step == 1
+                                      ? 0.0
+                                      : _step.toDouble();
+                                  final nodeCount = _step == 1
+                                      ? _baselineNodeCount().toDouble()
+                                      : _selectedRoutineIds.length.toDouble();
+                                  w.setNumber('stepIndex', visualStep);
                                   w.setEnum('strategy', _strategy.name);
                                   w.setEnum('pace', _pace.name);
                                   w.setNumber(
                                     'selectedRoutineCount',
-                                    _selectedRoutineIds.length.toDouble(),
+                                    nodeCount,
                                   );
-                                  w.setBool('isCommitted', _step == 3);
+                                  w.setBool('isCommitted', _step >= 3);
                                   w.setBool('isPaused', false);
                                   w.setBool('reducedMotion', reduced);
-                                  if (_step == 3 && !_assemblePlanTriggered) {
-                                    _assemblePlanTriggered = true;
+                                  if (_lastPlanStep != _step) {
+                                    _lastPlanStep = _step;
+                                    _planPulseSeq++;
+                                  }
+                                  if (_planPulseSeq > _appliedPlanPulseSeq) {
+                                    _appliedPlanPulseSeq = _planPulseSeq;
                                     w.fireTrigger('assemblePlan');
-                                  } else if (_step != 3) {
-                                    _assemblePlanTriggered = false;
                                   }
                                   return w.missing;
                                 },
@@ -324,7 +407,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 18),
         for (final s in GoalStrategy.values) ...[
           InkWell(
-            onTap: () => setState(() => _strategy = s),
+            onTap: () => setState(() {
+              _strategy = s;
+              _triggerRapidDissolve();
+            }),
             borderRadius: BorderRadius.circular(16),
             child: Container(
               padding: const EdgeInsets.all(14),
@@ -422,6 +508,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           divisions: 29,
           activeColor: AppTheme.mint,
           onChanged: (v) => setState(() => _pouchesPerDay = v.round()),
+          onChangeEnd: (_) => setState(() => _planPulseSeq++),
         ),
         const SizedBox(height: 12),
         const Text(
@@ -447,6 +534,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onSelected: (_) => setState(() {
                   _mgPerPouch = mg;
                   _customMgController.clear();
+                  _planPulseSeq++;
                 }),
               ),
           ],
@@ -492,8 +580,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ChoiceChip(
                           label: Text('$size'),
                           selected: _pouchesPerCan == size,
-                          onSelected: (_) =>
-                              setState(() => _pouchesPerCan = size),
+                          onSelected: (_) => setState(() {
+                            _pouchesPerCan = size;
+                            _planPulseSeq++;
+                          }),
                         ),
                     ],
                   ),
@@ -510,7 +600,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
                 onChanged: (v) {
-                  if (v != null) setState(() => _currency = v);
+                  if (v != null) {
+                    setState(() {
+                      _currency = v;
+                      _planPulseSeq++;
+                    });
+                  }
                 },
               ),
             ),
@@ -540,6 +635,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           divisions: 48,
           activeColor: AppTheme.mint,
           onChanged: (v) => setState(() => _canPrice = v),
+          onChangeEnd: (_) => setState(() => _planPulseSeq++),
         ),
       ],
     );
@@ -574,6 +670,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     } else {
                       _selectedRoutineIds.remove(id);
                     }
+                    _planPulseSeq++;
                   });
                 },
               ),
@@ -587,7 +684,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 10),
         for (final m in QuitMotivation.values) ...[
           InkWell(
-            onTap: () => setState(() => _motivation = m),
+            onTap: () => setState(() {
+              _motivation = m;
+              _planPulseSeq++;
+            }),
             borderRadius: BorderRadius.circular(14),
             child: Container(
               padding: const EdgeInsets.all(12),
