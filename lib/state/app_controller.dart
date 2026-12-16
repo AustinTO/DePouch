@@ -33,6 +33,8 @@ class AppController extends ChangeNotifier {
 
   bool _loading = true;
   bool get loading => _loading;
+  bool _startupFailed = false;
+  bool get startupFailed => _startupFailed;
 
   UserProfile? _profile;
   UserProfile? get profile => _profile;
@@ -214,6 +216,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> initialize() async {
     _loading = true;
+    _startupFailed = false;
     notifyListeners();
 
     WatchSyncService.instance.attach(
@@ -235,6 +238,10 @@ class AppController extends ChangeNotifier {
     }
     try {
       await reloadAll();
+    } catch (_) {
+      // An unreadable profile must never be treated as a new installation.
+      _startupFailed = true;
+      return;
     } finally {
       // Unblock UI immediately after local SQLite hydration so offline/VPN
       // network stalls in billing or notifications never trap cold launch.

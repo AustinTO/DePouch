@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:depouch/data/app_database.dart';
 import 'package:depouch/data/depouch_repository.dart';
 import 'package:depouch/main.dart';
+import 'package:depouch/models/user_profile.dart';
 import 'package:depouch/services/demo_fixtures.dart';
 import 'package:depouch/services/entitlement_service.dart';
 import 'package:depouch/services/notification_service.dart';
@@ -61,12 +63,28 @@ class _TestGateway extends BillingGateway {
   Future<EntitlementSnapshot> restore() async => fetchCurrentEntitlement();
 }
 
+class _TransientReadFailure extends DePouchRepository {
+  _TransientReadFailure(super.db);
+
+  bool fail = true;
+
+  @override
+  Future<UserProfile?> loadUserProfile() async {
+    if (fail) {
+      fail = false;
+      throw StateError('Storage unavailable');
+    }
+    return super.loadUserProfile();
+  }
+}
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
   });
 
   Future<(AppController, AppDatabase, Directory)> buildTestController({
+    bool failFirstRead = false,
     bool isPro = false,
     AccessPolicyMode accessMode = AccessPolicyMode.freemium,
   }) async {
@@ -76,7 +94,9 @@ void main() {
       factory: databaseFactoryFfi,
       customPath: '${dir.path}/widget.db',
     );
-    final repo = DePouchRepository(db);
+    final repo = failFirstRead
+        ? _TransientReadFailure(db)
+        : DePouchRepository(db);
     final entitlements = EntitlementService(
       gateway: _TestGateway(isPro: isPro, accessMode: accessMode),
     );
@@ -89,6 +109,36 @@ void main() {
     await controller.initialize();
     return (controller, db, dir);
   }
+
+  testWidgets('failed startup read blocks onboarding until retry', (
+    tester,
+  ) async {
+    final setup = await tester.runAsync(
+      () => buildTestController(failFirstRead: true),
+    );
+    final (controller, db, dir) = setup!;
+    addTearDown(() async {
+      controller.entitlements.dispose();
+      controller.dispose();
+      await tester.runAsync(() => db.close());
+      dir.deleteSync(recursive: true);
+    });
+    await tester.pumpWidget(DePouchApp(controllerOverride: controller));
+    expect(find.text('Continue'), findsNothing);
+    await tester.runAsync(() async {
+      final ready = Completer<void>();
+      void onLoaded() {
+        if (!controller.loading && !ready.isCompleted) ready.complete();
+      }
+
+      controller.addListener(onLoaded);
+      await tester.tap(find.text('Try again'));
+      await ready.future.timeout(const Duration(seconds: 5));
+      controller.removeListener(onLoaded);
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Continue'), findsOneWidget);
+  });
 
   testWidgets(
     'S02/S08 end-to-end: onboarding -> 1-tap log -> undo -> 4 tabs -> SOS -> Settings',
@@ -155,6 +205,9 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(controller.events.length, 1);
+
+      expect(find.text('Undo'), findsOneWidget);
+      expect(find.text('Log Pouch'), findsOneWidget);
 
       // Immediate Undo
       await tester.runAsync(() async {
@@ -306,6 +359,7 @@ void main() {
       await tester.tap(find.text('Craving SOS'));
       await tester.pumpAndSettle();
       expect(find.text('Physiological Sigh'), findsWidgets);
+      expect(find.text('Start Timer'), findsOneWidget);
     },
   );
 }

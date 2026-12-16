@@ -126,19 +126,6 @@ class _TodayTabState extends State<TodayTab> {
           SnackBar(
             duration: const Duration(seconds: 3),
             content: Text('Logged $qtyPrefix$label$cueSuffix'),
-            action: SnackBarAction(
-              label: 'Undo',
-              onPressed: () async {
-                if (_logBusy) return;
-                _logBusy = true;
-                try {
-                  await controller.undoLastPouch();
-                  if (mounted) setState(() => _undoPulseSeq++);
-                } finally {
-                  _logBusy = false;
-                }
-              },
-            ),
           ),
         );
     } finally {
@@ -737,7 +724,8 @@ class _TodayTabState extends State<TodayTab> {
                           onPressed: () => _logPouch(context),
                           icon: const Icon(Icons.add_circle_outline_rounded),
                           label: Text(
-                            defaultProduct != null
+                            defaultProduct != null &&
+                                    controller.lastLoggedEvent == null
                                 ? 'Log ${defaultProduct.name} (${defaultProduct.formattedMg})'
                                 : 'Log Pouch',
                             overflow: TextOverflow.ellipsis,
@@ -759,6 +747,7 @@ class _TodayTabState extends State<TodayTab> {
                             if (_logBusy) return;
                             _logBusy = true;
                             try {
+                              ScaffoldMessenger.of(context).removeCurrentSnackBar();
                               await controller.undoLastPouch();
                               if (mounted) setState(() => _undoPulseSeq++);
                             } finally {

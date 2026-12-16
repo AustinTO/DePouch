@@ -586,7 +586,7 @@ class _SosSheetState extends State<SosSheet> {
                       label: Text(
                         _completed
                             ? 'Restart Timer'
-                            : (_running ? 'Pause' : 'Start Delay Timer'),
+                            : (_running ? 'Pause' : 'Start Timer'),
                       ),
                     ),
                   ],

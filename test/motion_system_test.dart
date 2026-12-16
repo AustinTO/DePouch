@@ -4,11 +4,41 @@ import 'package:depouch/motion/depouch_motion_view.dart';
 import 'package:depouch/motion/motion_diagnostics.dart';
 import 'package:depouch/motion/motion_gallery_screen.dart';
 import 'package:depouch/motion/rive_runtime_service.dart';
+import 'package:depouch/screens/onboarding_screen.dart';
 import 'package:depouch/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rive/rive.dart' show ViewModelInstance;
+
+class _ReadyModel extends Fake implements ViewModelInstance {}
 
 void main() {
+  testWidgets('Continue lets the selected pouch finish before changing steps', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: OnboardingScreen(onCompleted: (_) async {})),
+    );
+    final pouch = tester.widget<DepouchMotionView>(
+      find.byType(DepouchMotionView),
+    );
+    pouch.onViewModelReady!(_ReadyModel());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.text('Gradual Reduction'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    expect(find.text('1/4'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.text('2/4'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    expect(find.text('1/4'), findsOneWidget);
+  });
+
   test('DepouchMotionAsset registry covers all 12 consolidated artboards', () {
     expect(DepouchMotionAsset.values.length, 12);
     final gpuAssets = DepouchMotionAsset.values

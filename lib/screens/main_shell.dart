@@ -71,7 +71,6 @@ class _MainShellState extends State<MainShell> {
           highlightedFeature: feature,
           placement: placement,
           strategyLabel: profile?.strategy.label,
-          routineCount: widget.controller.habitContexts.length,
           onContinueFree: () => Navigator.of(context).pop(),
         ),
       ),

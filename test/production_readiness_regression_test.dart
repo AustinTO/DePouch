@@ -121,6 +121,29 @@ void main() {
       },
     );
 
+    test('daily and weekly reminders keep local time across DST', () {
+      final loc = tz.getLocation('America/New_York');
+      for (final date in [(3, 7), (10, 31)]) {
+        for (final weekday in [null, DateTime.sunday]) {
+          final next = NotificationService.nextFireTime(
+            ScheduledReminder(
+              id: 1,
+              hour: 19,
+              minute: 15,
+              weekday: weekday,
+              title: 'Review',
+              body: 'Review',
+            ),
+            tz.TZDateTime(loc, 2026, date.$1, date.$2, 20),
+            loc,
+          );
+          expect(next.weekday, DateTime.sunday);
+          expect(next.hour, 19);
+          expect(next.minute, 15);
+        }
+      }
+    });
+
     test('computeSchedule enforces maxDailyNotifications cap including weekly review', () {
       final now = DateTime.utc(2026, 12, 16);
       final profile = UserProfile(

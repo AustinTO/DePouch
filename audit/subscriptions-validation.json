@@ -1,11 +1,11 @@
 {
   "appId": "6846341479",
-  "subscriptionCount": 2,
+  "subscriptionCount": 3,
   "summary": {
     "errors": 0,
-    "warnings": 4,
+    "warnings": 6,
     "infos": 0,
-    "blocking": 4
+    "blocking": 6
   },
   "checks": [
     {
@@ -16,6 +16,15 @@
       "field": "images",
       "resourceType": "subscription",
       "resourceId": "6846341669"
+    },
+    {
+      "id": "subscriptions.images.recommended",
+      "severity": "warning",
+      "message": "Subscription \"DePouch Pro Monthly\" (com.puphr.depouch.pro.monthly) has no subscription promotional image",
+      "remediation": "Upload a unique promotional image if you plan to promote this subscription on the App Store, support offer-code redemption pages, or run win-back offers; the App Review screenshot is separate and review-only",
+      "field": "images",
+      "resourceType": "subscription",
+      "resourceId": "6848177832"
     },
     {
       "id": "subscriptions.images.recommended",
@@ -38,6 +47,23 @@
         "fixability": "api-fixable",
         "commands": [
           "asc subscriptions versions list --subscription-id \"6846341669\"",
+          "asc review items add --submission \"SUBMISSION_ID\" --item-type subscriptionVersions --item-id \"VERSION_ID\""
+        ],
+        "needsUserInput": true
+      }
+    },
+    {
+      "id": "subscriptions.review_readiness.needs_attention",
+      "severity": "warning",
+      "message": "Subscription \"DePouch Pro Monthly\" (com.puphr.depouch.pro.monthly) is READY_TO_SUBMIT",
+      "remediation": "Nothing is missing. Add this subscription's version to the app's review submission (the one that holds the app version, for a first subscription) with the resolution commands. App Store Connect's web review listing, used by `asc web review subscriptions`, can still report MISSING_METADATA for a subscription the API reports READY_TO_SUBMIT; that state does not change by waiting",
+      "field": "state",
+      "resourceType": "subscription",
+      "resourceId": "6848177832",
+      "resolution": {
+        "fixability": "api-fixable",
+        "commands": [
+          "asc subscriptions versions list --subscription-id \"6848177832\"",
           "asc review items add --submission \"SUBMISSION_ID\" --item-type subscriptionVersions --item-id \"VERSION_ID\""
         ],
         "needsUserInput": true

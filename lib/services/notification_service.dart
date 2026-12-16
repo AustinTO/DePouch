@@ -127,28 +127,21 @@ class NotificationService {
     tz.TZDateTime now,
     tz.Location location,
   ) {
-    var next = tz.TZDateTime(
+    // Calendar days can be 23 or 25 hours across a DST transition.
+    tz.TZDateTime atOffset(int days) => tz.TZDateTime(
       location,
       now.year,
       now.month,
-      now.day,
+      now.day + days,
       item.hour,
       item.minute,
     );
-    if (item.weekday != null) {
-      final daysUntil = (item.weekday! - next.weekday + 7) % 7;
-      if (daysUntil > 0) {
-        next = next.add(Duration(days: daysUntil));
-      }
-      if (!next.isAfter(now)) {
-        next = next.add(const Duration(days: 7));
-      }
-      return next;
-    }
-    if (!next.isAfter(now)) {
-      next = next.add(const Duration(days: 1));
-    }
-    return next;
+    final weekday = item.weekday;
+    final days = weekday == null ? 0 : (weekday - now.weekday + 7) % 7;
+    final next = atOffset(days);
+    return next.isAfter(now)
+        ? next
+        : atOffset(days + (weekday == null ? 1 : 7));
   }
 
   /// Explicit opt-in permission request (never called unexpectedly on cold launch).

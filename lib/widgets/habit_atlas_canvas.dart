@@ -237,9 +237,14 @@ class HabitAtlasCanvas extends StatelessWidget {
     final isSelected = ctx.id == selectedId;
     final shortName = ctx.name.split('/').first.trim();
     final maxWidth = wideViewport ? 124.0 : (dense ? 82.0 : 94.0);
-    final label = !wideViewport && shortName.length > (dense ? 12 : 15)
-        ? '${shortName.substring(0, dense ? 11 : 14)}…'
-        : shortName;
+    final label = wideViewport
+        ? shortName
+        : switch (shortName) {
+            'Morning Coffee' => 'Coffee',
+            'Bedtime Wind-Down' => 'Bedtime',
+            'High Stress' => 'Stress',
+            _ => shortName,
+          };
     final avatarSize = isSelected ? 34.0 : (dense ? 26.0 : 28.0);
     final halfAvatar = avatarSize / 2;
 

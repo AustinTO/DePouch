@@ -276,7 +276,15 @@ class SettingsScreen extends StatelessWidget {
                         ent.snapshot.billingIssueDetected
                             ? 'Billing issue detected — please update payment method'
                             : (ent.isPro
-                                  ? 'Subscription active (${ent.snapshot.activeProductId ?? 'pro'})'
+                                  ? switch (ent.snapshot.activeProductId) {
+                                      EntitlementService.annualProductId =>
+                                        'Annual subscription',
+                                      EntitlementService.monthlyProductId =>
+                                        'Monthly subscription',
+                                      EntitlementService.weeklyProductId =>
+                                        'Weekly subscription',
+                                      _ => 'Subscription active',
+                                    }
                                   : (ent.accessMode ==
                                             AccessPolicyMode.subscriptionFirst
                                         ? 'Craving SOS & data controls available • Subscribe for full access'

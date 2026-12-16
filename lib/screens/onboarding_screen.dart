@@ -37,10 +37,13 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen>
     with SingleTickerProviderStateMixin {
+  static const _stepsCount = 4;
   int _step = 0;
   bool _submitting = false;
   late final AnimationController _dissolveController;
   bool _strategySelected = false;
+  bool _advanceAfterDissolve = false;
+  bool _pouchReady = false;
   int _planPulseSeq = 0;
   int _appliedPlanPulseSeq = 0;
   int _lastPlanStep = 0;
@@ -89,34 +92,57 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   @override
   void initState() {
     super.initState();
-    _dissolveController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 12),
-    );
-    _startSlowDissolve();
+    _dissolveController = AnimationController(vsync: this)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && _advanceAfterDissolve) {
+          setState(() {
+            _advanceAfterDissolve = false;
+            _step = 1;
+          });
+        }
+      });
   }
 
   void _startSlowDissolve() {
-    _strategySelected = false;
-    _dissolveController.stop();
-    _dissolveController.value = 0.0;
+    _pouchReady = true;
+    if (_strategySelected || MediaQuery.disableAnimationsOf(context)) return;
     _dissolveController.animateTo(
-      0.28,
+      0.36,
       duration: const Duration(seconds: 12),
-      curve: Curves.linear,
+      curve: Curves.easeOut,
     );
   }
 
   void _triggerRapidDissolve() {
+    if (_strategySelected) return;
     _strategySelected = true;
-    if (_dissolveController.value >= 0.9) {
-      _dissolveController.value = 0.08;
+    if (!_pouchReady || MediaQuery.disableAnimationsOf(context)) {
+      _dissolveController.value = 1;
+      return;
     }
     _dissolveController.animateTo(
-      1.0,
-      duration: const Duration(milliseconds: 620),
-      curve: Curves.easeInCubic,
+      1,
+      duration: const Duration(milliseconds: 480),
+      curve: Curves.easeInOut,
     );
+  }
+
+  void _continue() {
+    if (_step == _stepsCount - 1) {
+      _finish();
+      return;
+    }
+    if (_step == 0 &&
+        _pouchReady &&
+        _dissolveController.value < 1 &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      setState(() {
+        _advanceAfterDissolve = true;
+        _triggerRapidDissolve();
+      });
+      return;
+    }
+    setState(() => _step++);
   }
 
   int _recommendedTaperWeeks(PlanPace pace, int pouchesPerDay) =>
@@ -191,7 +217,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   @override
   Widget build(BuildContext context) {
-    final stepsCount = 4;
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
@@ -208,7 +233,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         onPressed: () {
                           setState(() => _step--);
                           if (_step == 0) {
-                            _startSlowDissolve();
+                            _pouchReady = false;
+                            _strategySelected = false;
+                            _dissolveController.reset();
                           } else {
                             _planPulseSeq++;
                           }
@@ -221,7 +248,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: LinearProgressIndicator(
-                          value: (_step + 1) / stepsCount,
+                          value: (_step + 1) / _stepsCount,
                           minHeight: 6,
                           backgroundColor: AppTheme.surfaceElevated,
                           color: AppTheme.mint,
@@ -230,7 +257,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      '${_step + 1}/$stepsCount',
+                      '${_step + 1}/$_stepsCount',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppTheme.textSecondary,
@@ -269,33 +296,30 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                     stateMachineName: DepouchMotionAsset
                                         .pouchDissolution
                                         .stateMachineName,
-                                    onPointerInteraction: () {
-                                      if (mounted) {
-                                        setState(_triggerRapidDissolve);
-                                      }
-                                    },
+                                    driveTicker: true,
+                                    alwaysDraw: true,
+                                    onViewModelReady: (_) =>
+                                        _startSlowDissolve(),
                                     onBind: (vm, reduced) {
                                       final w = MotionBindingWriter(vm);
-                                      w.setEnum(
-                                        'stage',
-                                        _dissolveStageFor(p),
-                                      );
+                                      w.setEnum('stage', _dissolveStageFor(p));
                                       w.setNumber('dissolutionProgress', p);
                                       w.setBool('useContinuousProgress', true);
                                       w.setNumber(
                                         'tensionIntensity',
-                                        _strategySelected ? 0.95 : 0.2 + p * 0.5,
+                                        _strategySelected
+                                            ? 0.95
+                                            : 0.2 + p * 0.5,
                                       );
-                                      w.setBool('interactiveScrub', true);
-                                      w.setBool('isPaused', false);
+                                      w.setBool('interactiveScrub', false);
+                                      w.setBool('isPaused', reduced || p >= 1);
                                       w.setBool('reducedMotion', reduced);
                                       return w.missing;
                                     },
                                     fallbackBuilder: (_) =>
                                         const UnboundStageFallback(
                                           title: 'DePouch: UNBOUND',
-                                          subtitle:
-                                              'Release the pattern at your pace',
+                                          subtitle: 'Release the pattern at your pace',
                                           accent: AppTheme.cyan,
                                           icon: Icons.grain_rounded,
                                         ),
@@ -363,15 +387,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                 child: ElevatedButton(
-                  onPressed: _submitting
+                  onPressed: _submitting || _advanceAfterDissolve
                       ? null
-                      : () {
-                          if (_step < stepsCount - 1) {
-                            setState(() => _step++);
-                          } else {
-                            _finish();
-                          }
-                        },
+                      : _continue,
                   child: _submitting
                       ? const SizedBox(
                           width: 22,
@@ -382,7 +400,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           ),
                         )
                       : Text(
-                          _step < stepsCount - 1 ? 'Continue' : 'Start My Plan',
+                          _step < _stepsCount - 1
+                              ? 'Continue'
+                              : 'Start My Plan',
                         ),
                 ),
               ),

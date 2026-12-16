@@ -23,7 +23,6 @@ class PaywallScreen extends StatefulWidget {
     this.onEditPersonalization,
     this.previewContexts = const [],
     this.strategyLabel,
-    this.routineCount,
   });
 
   final EntitlementService entitlementService;
@@ -37,7 +36,6 @@ class PaywallScreen extends StatefulWidget {
   final VoidCallback? onEditPersonalization;
   final List<HabitContext> previewContexts;
   final String? strategyLabel;
-  final int? routineCount;
 
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
@@ -213,8 +211,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              widget.strategyLabel != null && widget.routineCount != null
-                  ? 'Your ${widget.strategyLabel} plan (${widget.routineCount} mapped routines) is ready. '
+              widget.strategyLabel != null
+                  ? 'Your ${widget.strategyLabel} plan is ready. '
                         'With ${widget.yearlyBaselineSpendText}/yr at stake, DePouch Pro guides your taper, '
                         'rehearsals, and craving playbook.'
                   : 'Based on your baseline (${widget.yearlyBaselineSpendText}/yr), '

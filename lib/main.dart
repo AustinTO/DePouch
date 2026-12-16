@@ -50,7 +50,7 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
     _splashMounted = _showLaunchSplash;
     if (_showLaunchSplash) {
       // Cold-start safety ceiling in case Rive initialization stalls;
-      // _onSplashViewModelReady tightens this to 3100ms once playback starts.
+      // Playback has its own watchdog once the Rive surface is ready.
       _splashTimer = Timer(const Duration(milliseconds: 6500), _dismissSplash);
     }
     if (widget.controllerOverride != null) {
@@ -88,7 +88,9 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
     _splashFinishedTrigger?.addListener(_onSplashFinishedTrigger);
     if (_showLaunchSplash) {
       _splashTimer?.cancel();
-      _splashTimer = Timer(const Duration(milliseconds: 3100), _dismissSplash);
+      // The script advances by at most 50 ms per frame. Let its finished
+      // signal drive the transition even if startup drops frames.
+      _splashTimer = Timer(const Duration(seconds: 6), _dismissSplash);
     }
   }
 
@@ -137,6 +139,34 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
             mainContent = const Scaffold(
               body: Center(
                 child: CircularProgressIndicator(color: AppTheme.mint),
+              ),
+            );
+          } else if (_controller.startupFailed) {
+            mainContent = Scaffold(
+              body: SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'DePouch couldn’t load your saved data.',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: () {
+                            if (!_controller.loading) {
+                              unawaited(_controller.initialize());
+                            }
+                          },
+                          child: const Text('Try again'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             );
           } else {
@@ -198,7 +228,6 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
                   isSubscriptionFirstGate: true,
                   previewContexts: _controller.habitContexts,
                   strategyLabel: profile.strategy.label,
-                  routineCount: _controller.habitContexts.length,
                   onContinueFree: () {},
                   onEditPersonalization: () {
                     setState(() => _repersonalizing = true);
@@ -235,7 +264,6 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
                     '${profile.currencySymbol}${profile.baselineYearlySpend.round()}',
                 placement: PaywallPlacement.onboarding,
                 strategyLabel: profile.strategy.label,
-                routineCount: _controller.habitContexts.length,
                 onContinueFree: () {
                   setState(() => _showOptionalPaywallAfterOnboarding = false);
                 },
@@ -254,9 +282,8 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
 
           return Stack(
             children: [
-              // Only mount mainContent once local SQLite hydration finishes so
-              // no loading spinner or premature UI ever leaks behind the splash.
-              if (!_controller.loading) mainContent,
+              // Start onboarding's clock only when the splash begins to fade.
+              if (!splashVisible) mainContent,
               Positioned.fill(
                 child: IgnorePointer(
                   ignoring: !splashVisible,
