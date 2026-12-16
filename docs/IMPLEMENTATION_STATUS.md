@@ -1,12 +1,12 @@
 # DePouch — Implementation Status Ledger
 
 **Audited Baseline Commit:** `3f67efd54725d5a0da4f3c7c9c467cf6ac3690c4` (2026-12-14)  
-**Latest Implementation Commit:** `21b63bd` (2026-12-15 — S08A + S03/S03B)  
-**Rebuild Hold:** **No Codemagic or store rebuilds will be triggered until agents verify everything live on a connected physical device.**
+**Latest Implementation Commit:** `5a098ff` (2026-12-16 — S08A/S08B/S08C cold-launch fix, 420ms splash hold, unified 12-node Habit Atlas, CravingRadar/CopingLab bindings)  
+**Active CI Build:** Codemagic `ios-diagnostic` Build `6b2298d244dc37c22a1c7e85` (uploading Build 10 to TestFlight; pending live device verification before `ios-release` RC)  
 **Application Identifier:** `com.puphr.depouch`
-**Apple App Store ID:** `6846341479` (verified via `asc apps list`)
+**Apple App Store ID:** `6846341479` (verified via `asc apps list`, `asc validate` 0 errors / 0 blocking)
 **Codemagic App ID:** `6b1ce7d4763a12f7307c5e39` (linked to `AustinTO/DePouch.git`)
-**Cloudflare Worker:** `depouch` -> `https://depouch.app.puphr.com/` (Version `3747ecca-04df-4585-a4ad-a73e068fd821`, verified HTTP 200 across all 11 routes including guides, sitemap, robots)
+**Cloudflare Worker:** `depouch` -> `https://depouch.app.puphr.com/` (Version `3f6b4670-bead-42e7-b1fc-aa09a4551fac`, updated for subscription-first + UNBOUND tactile SOS, verified HTTP 200)
 **Rive Motion System:** Integrated (`rive: 0.15.0-dev.6`, `rive_native: 0.2.0-dev.6`, 5 `.riv` bundles in `assets/rive/`, 12 artboard contracts in `lib/motion/` with `Factory.rive.isSupported` gating & native fallbacks)
 
 ---
@@ -74,14 +74,15 @@
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
 | S08.1–S08.2, S08.6–S08.7 Automated unit/widget/a11y suite & claims/privacy audit | Verified | Main | `dart format`, `flutter analyze` (0 issues), `flutter test` (28/28 passed). |
-| S08A Motion, Habit Atlas & Lifecycle Fixes | Verified (automated) | Main | Fixed `RiveNative.init()` (`RiveNativeReady` pattern check) + `Factory.rive.isSupported`, eliminated duplicate `advanceAndApply` in `DepouchMotionView`, distinguished `attemptedFrames` vs `advanceFrames` via `stateMachine.addAdvanceRequestListener`, enforced `reducedMotion` & `TickerMode` & `AppLifecycleState` gating, aligned `HabitAtlasCanvas` to 8 nodes matching Rive `HabitAtlas` with always-aligned `_AtlasLinksPainter`, added interactive `TactileCopingFallback` for all 4 modes, reduced launch splash ceiling to 1200ms (`100ms` reduced motion), and enforced exact `pro` entitlement + foreground/expiration refresh. |
-| S08.3–S08.5 Physical-device QA, signed CI IPA & Sandbox revalidation | Blocked (external) / Rebuild held | Operator | Physical iOS device not attached (`lsusb` shows 0 Apple devices, `usbmuxd` inactive); `adb devices` empty and no Android SDK system images installed (`~/Android/Sdk/system-images` absent). **Hold:** Do not trigger Codemagic `ios-release` or store rebuilds until live on-device verification is completed. |
+| S08A Physical Product Audit (Build 9 on `iPhone17,2`, iOS `27.2.1`) | Verified (live device) | Main | Exercised installed TestFlight Build 9 (`com.puphr.depouch`, `1.0.0+9`) via WDA `http://127.0.0.1:8100` + `pymobiledevice3` syslog. Captured cold-launch frames (`cold_launch_00..09`) and identified P0 cold-launch blocking bug: `AppController.initialize()` awaited `entitlements.initialize()` before setting `_loading = false`, causing indefinite `CircularProgressIndicator` hang when VPN (`utun4`) DNS stalled on `api.revenuecat.com` (`NSURLErrorDomain Code=-1001`). Also verified white `LaunchScreen.storyboard` backdrop, premature 0ms pouch dissolution in `launch_splash.luau`, and unbound `HabitAtlas` / `CravingRadar` ViewModel lists. |
+| S08B–S08C Launch, Habit Atlas, Motion Cohesion & Runtime Fixes | Verified (automated & Rive verified; CI Build 10 in progress) | Main | Commit `5a098ff`: (1) Unblocked `AppController.initialize()` immediately after local SQLite `reloadAll()` and added bounded-cache pre-hydration + explicit timeouts in `EntitlementService.initialize()`; (2) Added 420ms initial hold + anticipation in `launch_splash.luau`, changed `LaunchScreen.storyboard` to Obsidian `#050505`, added `loadingPlaceholder` to `DepouchMotionView`, and kept opaque splash until `finished` + `!loading`; (3) Expanded `HabitAtlas` Rive ViewModel & `habit_atlas.luau` to 12 `HabitNodeVM` slots, bound real user routines (`xNorm`, `yNorm`, `progressionState`, `everReclaimed`, `importance`, `label`), removed duplicate Flutter links/YOU layer, and seated synchronized UNBOUND routine motifs (`HabitAssetResolver`) inside each geodesic node; (4) Bound real `CravingRadar` sectors in `HabitsTab` and `CopingLab` `toolCalmed` trigger + haptics in `SosSheet`. Rebuilt & synced `depouch_splash.riv` and `depouch_atlas.riv` via `rive --verify` & `--publish=local`. `flutter analyze` 0 issues, `flutter test` 38/38 passed. |
+| S08D Iterative Physical QA, Signed RC & Sandbox Verification | In progress (Codemagic Build `6b2298d244dc37c22a1c7e85`) | Main + Operator | Triggered Codemagic `ios-diagnostic` (Build 10) for live physical-device installation & regression pass on `Austin's iPhone` (`iPhone17,2`) once unlocked. |
 
 ### Sprint S09 — Marketing assets, ASO and website
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
 | S09.1–S09.2 ASO metadata & storyboard | Verified | Subagent (`315cae60`) | Created `docs/ASO_METADATA.md` (verified character limits, compliant copy). |
-| S09.4–S09.7 Website upgrade & live Cloudflare deploy | Verified | Subagent (`315cae60`) + Main | Deployed Version `3747ecca-04df-4585-a4ad-a73e068fd821` to `https://depouch.app.puphr.com/`. All 11 routes returned HTTP 200. |
+| S09.4–S09.7 Website upgrade & live Cloudflare deploy | Verified | Subagent (`315cae60`) + Main | Updated `site/index.html` and `docs/ASO_METADATA.md` for subscription-first + 7-day trial disclosure + UNBOUND tactile SOS; deployed Version `3f6b4670-bead-42e7-b1fc-aa09a4551fac` to `https://depouch.app.puphr.com/` (verified HTTP 200). |
 | S09.3 Final device screenshots | Blocked (external) | Operator | Requires running verified release candidate on iOS/Android devices/simulators (macOS/physical device). |
 
 ### Sprint S10 — Store submission and release verification

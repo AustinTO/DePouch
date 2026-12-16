@@ -27,7 +27,7 @@
    - **Always-Free Essential Access (Never Gated):** **Craving SOS** (breathing, delay timer, urge surfing, 4 tactile coping modes, and Driving-safe mode), **Restore Purchases**, **My Data & Privacy** (JSON export/import & one-tap deletion), and **Educational Resources** remain accessible without a subscription.
 3. **Today Tab:** Tap the primary **Log** button for 1-tap logging, test **Undo**, test **Confirm Zero-Use / Day Complete**, and open **Craving SOS**.
 4. **Plan Tab:** Adjust strategy or today's manual target, and review **Adaptive Proposals** (explainable adjustments requiring explicit user approval once ≥ 4 confirmed tracked days are recorded).
-5. **Habits Tab:** Explore the interactive **Habit Atlas** (8-node constellation + accessible List View toggle), tap any routine to inspect evidence or log a routine experience, try **Freedom Rehearsals**, **Personal Coping Playbook**, and **Craving Radar**.
+5. **Habits Tab:** Explore the interactive **Habit Atlas** (unified 12-node Rive constellation with integrated routine motifs + accessible List View toggle), tap any routine to inspect evidence or log a routine experience, try **Freedom Rehearsals**, **Personal Coping Playbook**, and **Craving Radar**.
 6. **Progress Tab:** View Actual vs Target charts (Count / Labeled mg), status calendar, daily event history (add retrospective entries or delete entries), self-reported wellness ratings, and sourced educational milestones.
 7. **Subscriptions (DePouch Pro):**
    - Registered ASC Subscription Group `22695117` ("DePouch Pro"):

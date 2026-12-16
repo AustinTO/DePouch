@@ -71,16 +71,16 @@ HABIT ATLAS & FREEDOM REHEARSALS
 • Practice achievable, nicotine-free Freedom Rehearsals at your own pace without punitive streak wipeouts if you skip or slip.
 
 PERSONAL COPING PLAYBOOK & CRAVING RADAR
-• Immediate Craving SOS—guided physiological-sigh breathing, delay timers, urge surfing, and grounding—is always free and works offline.
+• Immediate Craving SOS—guided physiological-sigh breathing, delay timers, urge surfing, driving-safe mode, and four interactive tactile coping exercises (UNRAVEL, DISPERSE, RIPPLE, UNBIND)—is always free and works offline.
 • Discover which coping strategies actually lowered cravings for you in specific contexts, shown with clear sample sizes.
 • Craving Radar surfaces recurring time-of-day and weekday/weekend high-risk windows strictly from your local history, with optional quiet-hour-aware reminders.
 
-FREE CORE + OPTIONAL DEPOUCH PRO
-• Free forever: one-tap logging, history & savings, manual targets, basic Habit Atlas, immediate Craving SOS, data export, and full local deletion.
-• DePouch Pro unlocks adaptive plan proposals, personalized Freedom Rehearsals, full Habit Atlas & Craving Radar insights, Coping Playbook comparisons, and intelligent reminders.
+DEPOUCH PRO SUBSCRIPTION & ALWAYS-FREE SUPPORT
+• After personalized onboarding and a savings and reduction-plan preview, a DePouch Pro subscription (weekly, monthly, or annual with a 7-day introductory free trial for eligible new subscribers) unlocks full daily tracking, adaptive reduction proposals, the Living Habit Atlas, Freedom Rehearsals, Coping Playbook comparisons, Craving Radar, and anticipatory reminders.
+• Always free without a subscription: immediate Craving SOS, educational guides, restore purchases, and full local data export and deletion.
 
 SUBSCRIPTION & MEDICAL NOTICE
-DePouch Pro is an optional auto-renewing subscription charged to your Apple Account at purchase confirmation and renewing automatically unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in iOS Settings > Apple Account > Subscriptions. Any unused portion of an eligible free trial is forfeited upon purchase.
+DePouch Pro is an auto-renewing subscription charged to your Apple Account at purchase confirmation (or at the end of an eligible 7-day introductory free trial) and renewing automatically unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in iOS Settings > Apple Account > Subscriptions. Any unused portion of an eligible free trial is forfeited upon purchase.
 
 DePouch is an informational habit-tracking tool and does not provide medical advice, diagnosis, or clinical treatment.
 
