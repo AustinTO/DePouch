@@ -36,6 +36,7 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
   late final AppController _controller;
   late final bool _ownsController;
   bool _showOptionalPaywallAfterOnboarding = false;
+  bool _repersonalizing = false;
   late bool _showLaunchSplash;
   late bool _splashMounted;
   Timer? _splashTimer;
@@ -48,9 +49,9 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
     _showLaunchSplash = widget.controllerOverride == null;
     _splashMounted = _showLaunchSplash;
     if (_showLaunchSplash) {
-      // Safety ceiling above the 2.48s Rive splash (420ms hold + flight + impact)
+      // Safety ceiling above the 2.70s Rive splash (650ms hold + flight + impact + DE pulse)
       // so the full sequence plays cleanly while guaranteeing fast startup.
-      _splashTimer = Timer(const Duration(milliseconds: 3000), _dismissSplash);
+      _splashTimer = Timer(const Duration(milliseconds: 3300), _dismissSplash);
     }
     if (widget.controllerOverride != null) {
       _controller = widget.controllerOverride!;
@@ -135,7 +136,7 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
             );
           } else {
             final profile = _controller.profile;
-            if (profile == null) {
+            if (profile == null || _repersonalizing) {
               mainContent = OnboardingScreen(
                 onCompleted: (result) async {
                   await _controller.completeOnboarding(
@@ -145,6 +146,7 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
                   );
                   if (mounted) {
                     setState(() {
+                      _repersonalizing = false;
                       _showOptionalPaywallAfterOnboarding =
                           _controller.entitlements.accessMode !=
                               AccessPolicyMode.subscriptionFirst &&
@@ -167,9 +169,13 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
                       '${profile.currencySymbol}${profile.baselineYearlySpend.round()}',
                   placement: PaywallPlacement.onboarding,
                   isSubscriptionFirstGate: true,
+                  previewContexts: _controller.habitContexts,
                   strategyLabel: profile.strategy.label,
                   routineCount: _controller.habitContexts.length,
                   onContinueFree: () {},
+                  onEditPersonalization: () {
+                    setState(() => _repersonalizing = true);
+                  },
                   onOpenSos: () {
                     showModalBottomSheet<void>(
                       context: gateCtx,

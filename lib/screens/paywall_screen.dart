@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../models/habit_models.dart';
 import '../services/entitlement_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/habit_atlas_canvas.dart';
 
 /// Truthful, contextual paywall powered by verified store/RevenueCat offers (S03.5).
 /// Zero hardcoded trial promises or fabricated discount percentages.
@@ -18,6 +20,8 @@ class PaywallScreen extends StatefulWidget {
     this.isSubscriptionFirstGate = false,
     this.onOpenSos,
     this.onOpenPrivacyData,
+    this.onEditPersonalization,
+    this.previewContexts = const [],
     this.strategyLabel,
     this.routineCount,
   });
@@ -30,6 +34,8 @@ class PaywallScreen extends StatefulWidget {
   final bool isSubscriptionFirstGate;
   final VoidCallback? onOpenSos;
   final VoidCallback? onOpenPrivacyData;
+  final VoidCallback? onEditPersonalization;
+  final List<HabitContext> previewContexts;
   final String? strategyLabel;
   final int? routineCount;
 
@@ -40,6 +46,7 @@ class PaywallScreen extends StatefulWidget {
 class _PaywallScreenState extends State<PaywallScreen> {
   String? _selectedProductId;
   bool _closedOnSuccess = false;
+  String? _previewRoutineId;
 
   @override
   void initState() {
@@ -219,7 +226,100 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 color: AppTheme.textSecondary,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            if (widget.previewContexts.isNotEmpty) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'YOUR HABIT ATLAS PREVIEW',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                      color: AppTheme.cyan,
+                    ),
+                  ),
+                  if (widget.onEditPersonalization != null)
+                    TextButton.icon(
+                      onPressed: widget.onEditPersonalization,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(
+                        Icons.tune_rounded,
+                        size: 14,
+                        color: AppTheme.textSecondary,
+                      ),
+                      label: const Text(
+                        'Adjust Plan',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              HabitAtlasCanvas(
+                contexts: widget.previewContexts,
+                selectedId:
+                    widget.previewContexts.any((c) => c.id == _previewRoutineId)
+                    ? _previewRoutineId
+                    : widget.previewContexts.first.id,
+                onSelect: (ctx) => setState(() => _previewRoutineId = ctx.id),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (widget.isSubscriptionFirstGate && widget.onOpenSos != null) ...[
+              InkWell(
+                onTap: widget.onOpenSos,
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppTheme.cyan.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.waves_rounded, color: AppTheme.cyan, size: 24),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Try Interactive Craving SOS (Always Free)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Experience UNRAVEL, DISPERSE, RIPPLE, UNBIND & guided breathing right now.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: AppTheme.cyan),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+            ],
             const _BenefitRow(
               icon: Icons.auto_graph_rounded,
               title: 'Adaptive Reduction Planning',

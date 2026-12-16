@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/habit_models.dart';
 import '../models/user_profile.dart';
 import '../motion/depouch_motion_contracts.dart';
 import '../motion/depouch_motion_fallbacks.dart';
@@ -7,6 +8,7 @@ import '../motion/depouch_motion_view.dart';
 import '../services/habit_atlas_service.dart';
 import '../services/metrics_engine.dart';
 import '../theme/app_theme.dart';
+import '../widgets/habit_atlas_canvas.dart';
 import '../widgets/responsive_center.dart';
 
 /// Result returned when the user completes onboarding (S02.8).
@@ -60,6 +62,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   PlanPace _pace = PlanPace.steady;
   int _taperWeeks = 6;
   bool _enableReminders = false;
+  String? _previewSelectedRoutineId;
+  CopingLabToolMode _previewTactileMode = CopingLabToolMode.unravel;
 
   static const _routineChoices = [
     (HabitAtlasService.morningCoffeeId, 'Morning Coffee'),
@@ -640,13 +644,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  String _routineLabel(String id) {
-    for (final (rid, label) in _routineChoices) {
-      if (rid == id) return label;
-    }
-    return id.replaceAll('_', ' ');
-  }
-
   String _matchedCopingTip() {
     if (_selectedRoutineIds.contains(HabitAtlasService.commuteDrivingId)) {
       return 'Eyes-On-Road Reset & Mint/Water Ritual';
@@ -660,6 +657,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return 'Urge Surfing & Tactile Coping Lab';
   }
 
+  List<HabitContext> _buildPreviewContexts() {
+    final seeded = HabitAtlasService.seedDefaultRoutines(
+      nowUtc: DateTime.now().toUtc(),
+    );
+    final selected = seeded
+        .where((c) => _selectedRoutineIds.contains(c.id))
+        .map(
+          (c) => c.copyWith(progressionState: HabitProgressionState.identified),
+        )
+        .toList();
+    return selected.isNotEmpty ? selected : seeded.take(4).toList();
+  }
+
   Widget _buildPlanSummaryStep() {
     final draft = _buildDraftProfile();
     final day0Target = MetricsEngine.deterministicTargetForDay(
@@ -668,6 +678,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       taperWeeks: draft.taperWeeks,
       pace: draft.pace,
       dayIndex: 0,
+    );
+    final midDay = (draft.taperWeeks * 7) ~/ 2;
+    final midTarget = MetricsEngine.deterministicTargetForDay(
+      strategy: draft.strategy,
+      baselinePouchesPerDay: draft.baselinePouchesPerDay,
+      taperWeeks: draft.taperWeeks,
+      pace: draft.pace,
+      dayIndex: midDay,
+    );
+    final endTarget = MetricsEngine.deterministicTargetForDay(
+      strategy: draft.strategy,
+      baselinePouchesPerDay: draft.baselinePouchesPerDay,
+      taperWeeks: draft.taperWeeks,
+      pace: draft.pace,
+      dayIndex: draft.taperWeeks * 7,
     );
     final showTaperControls =
         _strategy == GoalStrategy.gradualReduction ||
@@ -678,6 +703,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final projectedAnnualSavings = _strategy == GoalStrategy.trackingOnly
         ? 0
         : (yearlySpend * 0.72).round();
+    final previewContexts = _buildPreviewContexts();
+    final activePreviewId =
+        previewContexts.any((c) => c.id == _previewSelectedRoutineId)
+        ? _previewSelectedRoutineId
+        : previewContexts.first.id;
+    final activePreviewCtx = previewContexts.firstWhere(
+      (c) => c.id == activePreviewId,
+      orElse: () => previewContexts.first,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -724,72 +758,161 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 6),
-              Text(
-                day0Target == null
-                    ? 'Tracking-only mode: no daily cap while you map your real baseline.'
-                    : 'Day 1 target: $day0Target pouches/day (${draft.strategy.label}).',
-                style: const TextStyle(color: AppTheme.textSecondary),
-              ),
+              const SizedBox(height: 8),
+              if (day0Target == null)
+                const Text(
+                  'Tracking-only mode: no daily cap while you map your real baseline.',
+                  style: TextStyle(color: AppTheme.textSecondary),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: _PlanMilestonePill(
+                        label: 'Day 1',
+                        value: '$day0Target / day',
+                        accent: AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _PlanMilestonePill(
+                        label: 'Week ${(draft.taperWeeks / 2).ceil()}',
+                        value: '${midTarget ?? day0Target} / day',
+                        accent: AppTheme.amber,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _PlanMilestonePill(
+                        label: 'Week ${draft.taperWeeks}',
+                        value: '${endTarget ?? 0} / day',
+                        accent: AppTheme.cyan,
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
+        Text(
+          'Your Living Habit Atlas (${previewContexts.length} routines mapped)',
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 15,
+            color: AppTheme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Tap any routine node to preview how DePouch isolates triggers. Selected: ${activePreviewCtx.name} — ${_matchedCopingTip()}.',
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: AppTheme.textSecondary,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 10),
+        HabitAtlasCanvas(
+          contexts: previewContexts,
+          selectedId: activePreviewId,
+          onSelect: (ctx) => setState(() => _previewSelectedRoutineId = ctx.id),
+        ),
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppTheme.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Habit Atlas Preview (${_selectedRoutineIds.length} routines mapped)',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  color: AppTheme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              Row(
                 children: [
-                  for (final id in _selectedRoutineIds.take(5))
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceElevated,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppTheme.cyan.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Text(
-                        _routineLabel(id),
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textPrimary,
-                        ),
+                  const Expanded(
+                    child: Text(
+                      'Try UNBOUND Tactile Craving Relief',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
                       ),
                     ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cyan.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'TOUCH TO TRY',
+                      style: TextStyle(
+                        color: AppTheme.cyan,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
                 ],
               ),
+              const SizedBox(height: 4),
+              const Text(
+                'Drag across the canvas to physically unwind a craving before it peaks.',
+                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+              ),
               const SizedBox(height: 10),
-              Text(
-                'Matched Freedom Rehearsal & Coping: ${_matchedCopingTip()}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.textSecondary,
-                  height: 1.35,
+              SizedBox(
+                height: 148,
+                width: double.infinity,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: DepouchMotionView(
+                    key: ValueKey(
+                      'onboarding_tactile_${_previewTactileMode.wireName}',
+                    ),
+                    assetId: DepouchMotionAsset.copingLab.id,
+                    assetPath: DepouchMotionAsset.copingLab.assetPath,
+                    artboardName: DepouchMotionAsset.copingLab.artboardName,
+                    stateMachineName:
+                        DepouchMotionAsset.copingLab.stateMachineName,
+                    driveTicker: true,
+                    alwaysDraw: true,
+                    onBind: (vm, reduced) {
+                      final w = MotionBindingWriter(vm);
+                      w.setEnum('toolMode', _previewTactileMode.wireName);
+                      w.setNumber('tensionLevel', 0.65);
+                      w.setEnum('qualityTier', 'standard');
+                      w.setBool('isPaused', false);
+                      w.setBool('reducedMotion', reduced);
+                      return w.missing;
+                    },
+                    fallbackBuilder: (_) => TactileCopingFallback(
+                      mode: _previewTactileMode,
+                      tensionLevel: 0.65,
+                    ),
+                  ),
                 ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final mode in CopingLabToolMode.values)
+                    ChoiceChip(
+                      label: Text(mode.wireName.toUpperCase()),
+                      selected: _previewTactileMode == mode,
+                      onSelected: (_) =>
+                          setState(() => _previewTactileMode = mode),
+                    ),
+                ],
               ),
             ],
           ),
@@ -860,6 +983,52 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PlanMilestonePill extends StatelessWidget {
+  const _PlanMilestonePill({
+    required this.label,
+    required this.value,
+    required this.accent,
+  });
+
+  final String label;
+  final String value;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppTheme.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: accent,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
