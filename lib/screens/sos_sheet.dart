@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:rive/rive.dart';
 
 import '../models/coping_models.dart';
 import '../models/habit_models.dart';
@@ -156,6 +157,23 @@ class _SosSheetState extends State<SosSheet> {
   int? _helpfulness;
   NicotineOutcome _outcome = NicotineOutcome.unknown;
   final _customStrategyCtrl = TextEditingController();
+  ViewModelInstanceTrigger? _toolCalmedTrigger;
+  bool _tactileCalmed = false;
+
+  void _onToolCalmed(bool _) {
+    if (!mounted || _tactileCalmed) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _tactileCalmed = true;
+      _completed = true;
+    });
+  }
+
+  void _onCopingViewModelReady(ViewModelInstance vm) {
+    _toolCalmedTrigger?.removeListener(_onToolCalmed);
+    _toolCalmedTrigger = vm.trigger('toolCalmed');
+    _toolCalmedTrigger?.addListener(_onToolCalmed);
+  }
 
   @override
   void initState() {
@@ -168,6 +186,8 @@ class _SosSheetState extends State<SosSheet> {
   @override
   void dispose() {
     _timer?.cancel();
+    _toolCalmedTrigger?.removeListener(_onToolCalmed);
+    _toolCalmedTrigger = null;
     _customStrategyCtrl.dispose();
     super.dispose();
   }
@@ -371,6 +391,10 @@ class _SosSheetState extends State<SosSheet> {
                               DepouchMotionAsset.copingLab.stateMachineName,
                           driveTicker: true,
                           alwaysDraw: true,
+                          onViewModelReady: _onCopingViewModelReady,
+                          onPointerInteraction: () {
+                            HapticFeedback.selectionClick();
+                          },
                           onBind: (vm, reduced) {
                             final w = MotionBindingWriter(vm);
                             w.setEnum('toolMode', _tactileToolMode!.wireName);
@@ -400,6 +424,10 @@ class _SosSheetState extends State<SosSheet> {
                               DepouchMotionAsset.cravingWave.stateMachineName,
                           driveTicker: true,
                           alwaysDraw: true,
+                          onViewModelReady: _onCopingViewModelReady,
+                          onPointerInteraction: () {
+                            HapticFeedback.selectionClick();
+                          },
                           onBind: (vm, reduced) {
                             final w = MotionBindingWriter(vm);
                             w.setEnum(
@@ -453,7 +481,10 @@ class _SosSheetState extends State<SosSheet> {
                   ChoiceChip(
                     label: Text(ex.name),
                     selected: _strategyId == ex.id,
-                    onSelected: (_) => setState(() => _strategyId = ex.id),
+                    onSelected: (_) => setState(() {
+                      _strategyId = ex.id;
+                      _tactileCalmed = false;
+                    }),
                   ),
               ],
             ),

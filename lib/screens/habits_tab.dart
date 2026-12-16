@@ -536,6 +536,38 @@ class _HabitsTabState extends State<HabitsTab> {
                     );
                     w.setBool('isPaused', false);
                     w.setBool('reducedMotion', reduced);
+
+                    // Bind real user radar sectors (zero hardcoded demo peaks).
+                    final sectorsList = vm.list('sectors');
+                    if (sectorsList != null) {
+                      final combined = [
+                        ...radar.cravingPatterns,
+                        ...radar.usePatterns,
+                      ];
+                      for (var i = 0; i < sectorsList.length; i++) {
+                        final item = sectorsList.instanceAt(i);
+                        if (i < combined.length) {
+                          final pat = combined[i];
+                          item.number('windowStartHour')?.value = pat
+                              .windowStartHour
+                              .toDouble();
+                          final isCraving =
+                              pat.source == RadarSignalSource.reportedCraving;
+                          item.enumerator('useEvidence')?.value = isCraving
+                              ? 'none'
+                              : pat.evidenceLevel.name;
+                          item.enumerator('cravingEvidence')?.value = isCraving
+                              ? pat.evidenceLevel.name
+                              : 'none';
+                          item.number('intensityNorm')?.value =
+                              (pat.sampleCount / 6.0).clamp(0.25, 1.0);
+                        } else {
+                          item.enumerator('useEvidence')?.value = 'none';
+                          item.enumerator('cravingEvidence')?.value = 'none';
+                          item.number('intensityNorm')?.value = 0.0;
+                        }
+                      }
+                    }
                     return w.missing;
                   },
                   fallbackBuilder: (_) => UnboundStageFallback(

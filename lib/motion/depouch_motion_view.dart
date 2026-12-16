@@ -34,6 +34,7 @@ class DepouchMotionView extends StatefulWidget {
     required this.artboardName,
     required this.stateMachineName,
     required this.fallbackBuilder,
+    this.loadingPlaceholder,
     this.onBind,
     this.fit = Fit.layout,
     this.alignment = Alignment.center,
@@ -53,6 +54,7 @@ class DepouchMotionView extends StatefulWidget {
   final String artboardName;
   final String stateMachineName;
   final WidgetBuilder fallbackBuilder;
+  final WidgetBuilder? loadingPlaceholder;
   final ViewModelSyncCallback? onBind;
   final Fit fit;
   final Alignment alignment;
@@ -320,8 +322,11 @@ class _DepouchMotionViewState extends State<DepouchMotionView>
 
   @override
   Widget build(BuildContext context) {
-    if (_usingFallback || !_surfaceReady || _controller == null) {
+    if (_usingFallback) {
       return widget.fallbackBuilder(context);
+    }
+    if (!_surfaceReady || _controller == null) {
+      return (widget.loadingPlaceholder ?? widget.fallbackBuilder)(context);
     }
 
     return Listener(

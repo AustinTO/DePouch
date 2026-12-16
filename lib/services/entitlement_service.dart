@@ -488,15 +488,49 @@ class EntitlementService extends ChangeNotifier {
     _lastError = null;
     notifyListeners();
 
+    // Hydrate bounded offline cache first if still fresh so returning Pro users
+    // are recognized immediately even before network verification finishes.
+    await _hydrateCachedEntitlementIfFresh(prefsOverride: prefsOverride);
+
     try {
-      await _gateway.configure();
-      await refreshEntitlement(prefsOverride: prefsOverride);
-      await loadOffers();
+      await _gateway.configure().timeout(const Duration(seconds: 5));
+      await refreshEntitlement(prefsOverride: prefsOverride)
+          .timeout(const Duration(seconds: 6));
+      await loadOffers().timeout(const Duration(seconds: 6));
     } catch (e) {
       await _applyBoundedOfflineFallback(
         prefsOverride: prefsOverride,
         errorMessage: 'Unable to verify subscription status right now.',
       );
+    }
+  }
+
+  Future<void> _hydrateCachedEntitlementIfFresh({
+    SharedPreferences? prefsOverride,
+  }) async {
+    try {
+      final prefs = prefsOverride ?? await SharedPreferences.getInstance();
+      final verifiedRaw = prefs.getString(_cacheVerifiedAtKey);
+      if (verifiedRaw == null) return;
+      final verifiedAt = DateTime.tryParse(verifiedRaw)?.toUtc();
+      if (verifiedAt == null) return;
+      final now = _clockUtc();
+      if (now.difference(verifiedAt) > offlineGraceDuration) return;
+      final expiresRaw = prefs.getString(_cacheExpiresAtKey);
+      final expiresAt = expiresRaw != null
+          ? DateTime.tryParse(expiresRaw)?.toUtc()
+          : null;
+      if (expiresAt != null && !expiresAt.isAfter(now)) return;
+      _snapshot = EntitlementSnapshot(
+        status: EntitlementStatus.active,
+        activeProductId: prefs.getString(_cacheProductIdKey),
+        expiresAtUtc: expiresAt,
+        lastVerifiedAtUtc: verifiedAt,
+        source: 'bounded_offline_cache',
+      );
+      notifyListeners();
+    } catch (_) {
+      // Ignore cache read failures; live verification will proceed.
     }
   }
 

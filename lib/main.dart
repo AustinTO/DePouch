@@ -48,8 +48,9 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
     _showLaunchSplash = widget.controllerOverride == null;
     _splashMounted = _showLaunchSplash;
     if (_showLaunchSplash) {
-      // Short safety ceiling so launch is never artificially delayed.
-      _splashTimer = Timer(const Duration(milliseconds: 1200), _dismissSplash);
+      // Safety ceiling above the 2.48s Rive splash (420ms hold + flight + impact)
+      // so the full sequence plays cleanly while guaranteeing fast startup.
+      _splashTimer = Timer(const Duration(milliseconds: 3000), _dismissSplash);
     }
     if (widget.controllerOverride != null) {
       _controller = widget.controllerOverride!;
@@ -213,18 +214,25 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
 
           if (!_splashMounted) return mainContent;
 
+          // Keep the opaque splash covering the screen until both the splash
+          // finishes AND local state has hydrated so the app UI never flashes
+          // underneath or before the splash.
+          final splashVisible = _showLaunchSplash || _controller.loading;
+
           return Stack(
             children: [
-              mainContent,
+              // Only mount mainContent once local SQLite hydration finishes so
+              // no loading spinner or premature UI ever leaks behind the splash.
+              if (!_controller.loading) mainContent,
               Positioned.fill(
                 child: IgnorePointer(
-                  ignoring: !_showLaunchSplash,
+                  ignoring: !splashVisible,
                   child: AnimatedOpacity(
-                    opacity: _showLaunchSplash ? 1.0 : 0.0,
+                    opacity: splashVisible ? 1.0 : 0.0,
                     duration: const Duration(milliseconds: 280),
                     curve: Curves.easeOut,
                     onEnd: () {
-                      if (!_showLaunchSplash && mounted) {
+                      if (!splashVisible && mounted) {
                         setState(() => _splashMounted = false);
                       }
                     },
@@ -254,6 +262,8 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
                               alwaysDraw: true,
                               onViewModelReady: _onSplashViewModelReady,
                               onFallback: _onSplashFallback,
+                              loadingPlaceholder: (_) =>
+                                  const ColoredBox(color: AppTheme.bg),
                               onBind: (vm, reduced) {
                                 final w = MotionBindingWriter(vm);
                                 w.setBool('isPaused', false);

@@ -179,13 +179,30 @@ class AppController extends ChangeNotifier {
     _loading = true;
     notifyListeners();
 
-    await repository.migrateLegacySharedPreferencesIfNeeded();
-    await entitlements.initialize();
-    await notifications.initialize();
-    await reloadAll();
+    try {
+      await repository.migrateLegacySharedPreferencesIfNeeded();
+    } catch (_) {
+      // Non-fatal: continue loading local SQLite state.
+    }
+    try {
+      await reloadAll();
+    } finally {
+      // Unblock UI immediately after local SQLite hydration so offline/VPN
+      // network stalls in billing or notifications never trap cold launch.
+      _loading = false;
+      notifyListeners();
+    }
 
-    _loading = false;
-    notifyListeners();
+    await Future.wait<void>([
+      entitlements
+          .initialize()
+          .timeout(const Duration(seconds: 8), onTimeout: () {})
+          .catchError((_) {}),
+      notifications
+          .initialize()
+          .timeout(const Duration(seconds: 4), onTimeout: () {})
+          .catchError((_) {}),
+    ]);
   }
 
   Future<void> reloadAll() async {
