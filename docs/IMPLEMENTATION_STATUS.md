@@ -1,8 +1,8 @@
 # DePouch — Implementation Status Ledger
 
 **Audited Baseline Commit:** `3f67efd54725d5a0da4f3c7c9c467cf6ac3690c4` (2026-12-14)  
-**Latest Implementation Commit:** `5a098ff` (2026-12-16 — S08A/S08B/S08C cold-launch fix, 420ms splash hold, unified 12-node Habit Atlas, CravingRadar/CopingLab bindings)  
-**Active CI Build:** Codemagic `ios-diagnostic` Build `6b2298d244dc37c22a1c7e85` (**SUCCEEDED** 2026-12-16 — `depouch.ipa` 38.4 MB, Build 10 uploaded to TestFlight with verified `_loadRiveFile` & `_makeFlutterFactory` symbols)  
+**Latest Implementation Commit:** `638d42c` (2026-12-16 — 100% intact non-disintegrating Zyn-style pouch during 500ms hold + matching 1x/2x/3x native LaunchImage + `launch_splash_frame0.png`)  
+**Active CI Build:** Codemagic `ios-diagnostic` Build `6b229f19b089a5a4820d0423` (Build 11 compiling with intact-pouch splash; previous Build 10 `6b2298d244dc37c22a1c7e85` succeeded & uploaded to TestFlight)  
 **Application Identifier:** `com.puphr.depouch`
 **Apple App Store ID:** `6846341479` (verified via `asc apps list`, `asc validate` 0 errors / 0 blocking)
 **Codemagic App ID:** `6b1ce7d4763a12f7307c5e39` (linked to `AustinTO/DePouch.git`)
@@ -89,7 +89,7 @@
 | Item | Status | Owner | Evidence / Notes |
 |---|---|---|---|
 | S10.3 App Review notes | Verified | Main | Created `docs/APP_REVIEW_NOTES.md`. |
-| S10.1–S10.2 App Store Connect & RevenueCat setup | Verified (metadata & catalog) / Pending build | Main + Operator | ASC App `6846341479` (`com.puphr.depouch`) localization & subscriptions `READY_TO_SUBMIT`; RevenueCat `d3127680` (`pro` entitlement, `default` offering) wired with iOS/Android public SDK keys and iOS + Android products (`com.puphr.depouch.pro.annual`/`.weekly`, `depouch_pro:annual`/`:monthly`). Push `main` to trigger Codemagic iOS TestFlight IPA. |
+| S10.1–S10.2 App Store Connect & RevenueCat setup | Verified (metadata & catalog) / Pending pricing & RC sync | Main + Operator | ASC App `6846341479` (`com.puphr.depouch`) localization & subscriptions `com.puphr.depouch.pro.annual` (`6846341669`, `READY_TO_SUBMIT`), `com.puphr.depouch.pro.weekly` (`6846341670`, `READY_TO_SUBMIT`), and newly added `com.puphr.depouch.pro.monthly` (`6848177832`, `ONE_MONTH`, `en-US` localized, awaiting operator pricing approval + review screenshot); RevenueCat `d3127680` (`pro` entitlement, `default` offering) wired with iOS/Android public SDK keys. |
 | S10.5 Google Play Console setup & Internal Testing | Verified (config) / Pending assets & SA JSON | Main + Operator | Play App `4974631265424926476` (`com.puphr.depouch`): signed `app-release.aab` released on Internal Testing; `depouch_pro` (`annual` \$24.99/yr, `monthly` \$4.99/mo) active; all 10 App Content declarations (Privacy Policy, Ads, Sign in details, Advertising ID, Government apps, Financial features, Trader status & Terms, Health apps, Target audience 18+, Content ratings IARC, Data safety w/ optional Purchase history) completed; Store settings (`Health & Fitness`, `austin@puphr.com`, `https://depouch.app.puphr.com/`) & Main Store Listing text saved. Remaining: upload Play Service Account JSON to RevenueCat `app910e90f496`, upload Play visual assets (512×512 icon, 1024×500 feature graphic, release screenshots). |
 
 ### Sprint S11 — First paying customers and measurement
