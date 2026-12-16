@@ -147,6 +147,16 @@ class CravingRadarReport {
 
   bool get hasAnyPatterns =>
       usePatterns.isNotEmpty || cravingPatterns.isNotEmpty;
+
+  /// True only when at least one window has reached emerging or recurring
+  /// multi-day evidence (excludes single-event `insufficient` buckets).
+  bool get hasEstablishedPatterns =>
+      usePatterns.any(
+        (w) => w.evidenceLevel != RadarEvidenceLevel.insufficient,
+      ) ||
+      cravingPatterns.any(
+        (w) => w.evidenceLevel != RadarEvidenceLevel.insufficient,
+      );
 }
 
 /// Personal coping playbook, strategy recommender, and Craving Radar service (S06.2–S06.4, S06.6).
@@ -248,6 +258,42 @@ class CravingIntelligenceService {
       defaultDurationSeconds: 90,
       category: 'driving_safe',
       safeWhileDriving: true,
+    ),
+    CopingStrategyOption(
+      id: 'tactile_unravel',
+      name: 'UNRAVEL',
+      shortDescription: 'Loosen intertwined tension fibers by touch.',
+      instructions: 'Drag slowly across the tangled fibers to comb and loosen them into calm parallel flow.',
+      defaultDurationSeconds: 90,
+      category: 'tactile',
+      safeWhileDriving: false,
+    ),
+    CopingStrategyOption(
+      id: 'tactile_disperse',
+      name: 'DISPERSE',
+      shortDescription: 'Separate and settle geometric fragments.',
+      instructions: 'Sweep across the clustered shards to release tension and watch them drift and settle.',
+      defaultDurationSeconds: 90,
+      category: 'tactile',
+      safeWhileDriving: false,
+    ),
+    CopingStrategyOption(
+      id: 'tactile_ripple',
+      name: 'RIPPLE',
+      shortDescription: 'Touch-driven harmonic wave propagation.',
+      instructions: 'Tap or glide across the obsidian surface to send calm cyan ripples outward.',
+      defaultDurationSeconds: 90,
+      category: 'tactile',
+      safeWhileDriving: false,
+    ),
+    CopingStrategyOption(
+      id: 'tactile_unbind',
+      name: 'UNBIND',
+      shortDescription: 'Gradually open a geometric tension cage.',
+      instructions: 'Touch and trace the outer facets to unlock and release the inner core.',
+      defaultDurationSeconds: 90,
+      category: 'tactile',
+      safeWhileDriving: false,
     ),
   ];
 

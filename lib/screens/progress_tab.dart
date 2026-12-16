@@ -41,55 +41,90 @@ class _ProgressTabState extends State<ProgressTab> {
 
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surface,
-        title: Text('Add Entry for $dateKey'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: mgCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppTheme.surface,
+          title: Text('Add Entry for $dateKey'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (c.products.length > 1) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: selectedProduct?.id ?? c.products.first.id,
+                  decoration: const InputDecoration(labelText: 'Product'),
+                  items: c.products
+                      .map(
+                        (p) => DropdownMenuItem(
+                          value: p.id,
+                          child: Text('${p.name} (${p.formattedMg})'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (id) {
+                    if (id == null) return;
+                    final match = c.products
+                        .where((p) => p.id == id)
+                        .firstOrNull;
+                    if (match != null) {
+                      setLocal(() {
+                        selectedProduct = match;
+                        mgCtrl.text = match.mgPerPouch.toString();
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              TextField(
+                controller: mgCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Labeled nicotine (mg)',
+                ),
               ),
-              decoration: const InputDecoration(
-                labelText: 'Labeled nicotine (mg)',
+              const SizedBox(height: 10),
+              TextField(
+                controller: triggerCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Context / trigger (optional)',
+                ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: triggerCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Context / trigger (optional)',
-              ),
+            ElevatedButton(
+              onPressed: () async {
+                final mg = double.tryParse(mgCtrl.text.trim());
+                final date = PouchEvent.parseDateKey(dateKey);
+                final now = c.nowLocal;
+                final localDt = dateKey == c.todayKey
+                    ? now
+                    : DateTime(date.year, date.month, date.day, 12, 0);
+                await c.logQuickPouch(
+                  productOverride: selectedProduct,
+                  mgOverride: mg != null && mg > 0 ? mg : null,
+                  occurredAtLocal: localDt,
+                  triggerLabel: triggerCtrl.text.trim().isEmpty
+                      ? null
+                      : triggerCtrl.text.trim(),
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Add Entry'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final mg = double.tryParse(mgCtrl.text.trim());
-              final date = PouchEvent.parseDateKey(dateKey);
-              final localDt = DateTime(date.year, date.month, date.day, 12, 0);
-              await c.logQuickPouch(
-                productOverride: selectedProduct,
-                mgOverride: mg != null && mg > 0 ? mg : null,
-                occurredAtLocal: localDt,
-                triggerLabel: triggerCtrl.text.trim().isEmpty
-                    ? null
-                    : triggerCtrl.text.trim(),
-              );
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: const Text('Add Entry'),
-          ),
-        ],
       ),
-    );
+    ).whenComplete(() {
+      mgCtrl.dispose();
+      triggerCtrl.dispose();
+    });
   }
 
   void _showWellnessDialog(BuildContext context, String dateKey) {

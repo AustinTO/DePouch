@@ -173,7 +173,7 @@ class _TodayTabState extends State<TodayTab> {
           ],
         ),
       ),
-    );
+    ).whenComplete(notesCtrl.dispose);
   }
 
   @override

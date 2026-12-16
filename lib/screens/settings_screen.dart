@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/product_profile.dart';
 import '../motion/motion_gallery_screen.dart';
+import '../services/entitlement_service.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 
@@ -113,7 +114,12 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      nameCtrl.dispose();
+      mgCtrl.dispose();
+      canSizeCtrl.dispose();
+      priceCtrl.dispose();
+    });
   }
 
   Future<void> _exportJson(BuildContext context) async {
@@ -178,7 +184,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).whenComplete(ctrl.dispose);
   }
 
   void _confirmReset(BuildContext context) {
@@ -201,6 +207,8 @@ class SettingsScreen extends StatelessWidget {
               await controller.resetAllData();
               if (ctx.mounted) {
                 Navigator.of(ctx).pop();
+              }
+              if (context.mounted) {
                 Navigator.of(context).pop();
               }
             },
@@ -209,6 +217,27 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _formatMinutesOfDay(BuildContext context, int minutesOfDay) {
+    final normalized = ((minutesOfDay % 1440) + 1440) % 1440;
+    final tod = TimeOfDay(hour: normalized ~/ 60, minute: normalized % 60);
+    return tod.format(context);
+  }
+
+  Future<void> _pickTime({
+    required BuildContext context,
+    required int initialMinutes,
+    required ValueChanged<int> onPicked,
+  }) async {
+    final normalized = ((initialMinutes % 1440) + 1440) % 1440;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: normalized ~/ 60, minute: normalized % 60),
+    );
+    if (picked != null) {
+      onPicked(picked.hour * 60 + picked.minute);
+    }
   }
 
   @override
@@ -235,7 +264,12 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     ListTile(
                       title: Text(
-                        ent.isPro ? 'DePouch Pro Active' : 'DePouch Free',
+                        ent.isPro
+                            ? 'DePouch Pro Active'
+                            : (ent.accessMode ==
+                                      AccessPolicyMode.subscriptionFirst
+                                  ? 'No Active Subscription'
+                                  : 'DePouch Free'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
@@ -243,7 +277,10 @@ class SettingsScreen extends StatelessWidget {
                             ? 'Billing issue detected — please update payment method'
                             : (ent.isPro
                                   ? 'Subscription active (${ent.snapshot.activeProductId ?? 'pro'})'
-                                  : 'Free plan • Upgrade anytime'),
+                                  : (ent.accessMode ==
+                                            AccessPolicyMode.subscriptionFirst
+                                        ? 'Craving SOS & data controls available • Subscribe for full access'
+                                        : 'Free plan • Upgrade anytime')),
                         style: TextStyle(
                           fontSize: 12,
                           color: ent.snapshot.billingIssueDetected
@@ -253,7 +290,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       trailing: TextButton(
                         onPressed: ent.isPro
-                            ? ent.restorePurchases
+                            ? () => ent.refreshEntitlement()
                             : onOpenPaywall,
                         child: Text(ent.isPro ? 'Refresh' : 'Upgrade'),
                       ),
@@ -391,6 +428,83 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (profile.notificationsEnabled) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          dense: true,
+                          title: const Text('Daily check-in time'),
+                          trailing: Text(
+                            _formatMinutesOfDay(
+                              context,
+                              profile.dailyCheckinMin ?? 20 * 60,
+                            ),
+                            style: const TextStyle(
+                              color: AppTheme.mint,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          onTap: () => _pickTime(
+                            context: context,
+                            initialMinutes: profile.dailyCheckinMin ?? 20 * 60,
+                            onPicked: (mins) => controller.updateProfile(
+                              profile.copyWith(
+                                dailyCheckinMin: mins,
+                                updatedAtUtc: DateTime.now().toUtc(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          dense: true,
+                          title: const Text('Quiet hours start'),
+                          trailing: Text(
+                            _formatMinutesOfDay(
+                              context,
+                              profile.quietHoursStartMin,
+                            ),
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onTap: () => _pickTime(
+                            context: context,
+                            initialMinutes: profile.quietHoursStartMin,
+                            onPicked: (mins) => controller.updateProfile(
+                              profile.copyWith(
+                                quietHoursStartMin: mins,
+                                updatedAtUtc: DateTime.now().toUtc(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          dense: true,
+                          title: const Text('Quiet hours end'),
+                          trailing: Text(
+                            _formatMinutesOfDay(
+                              context,
+                              profile.quietHoursEndMin,
+                            ),
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onTap: () => _pickTime(
+                            context: context,
+                            initialMinutes: profile.quietHoursEndMin,
+                            onPicked: (mins) => controller.updateProfile(
+                              profile.copyWith(
+                                quietHoursEndMin: mins,
+                                updatedAtUtc: DateTime.now().toUtc(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

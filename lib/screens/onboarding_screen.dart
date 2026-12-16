@@ -92,12 +92,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   UserProfile _buildDraftProfile() {
     final nowLocal = DateTime.now();
     final nowUtc = nowLocal.toUtc();
-    final effectivePouches = _strategy == GoalStrategy.postQuitMaintenance
-        ? 0
-        : _pouchesPerDay;
     return UserProfile(
       strategy: _strategy,
-      baselinePouchesPerDay: effectivePouches,
+      baselinePouchesPerDay: _pouchesPerDay,
       baselineMgPerPouch: _mgPerPouch,
       baselineCanPrice: _canPrice,
       baselinePouchesPerCan: _pouchesPerCan,
@@ -401,34 +398,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           style: const TextStyle(color: AppTheme.textSecondary, fontSize: 14),
         ),
         const SizedBox(height: 20),
-        if (!isAlreadyQuit) ...[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Pouches per day',
-                style: TextStyle(fontWeight: FontWeight.w700),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              isAlreadyQuit ? 'Previous pouches per day' : 'Pouches per day',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '$_pouchesPerDay / day',
+              style: const TextStyle(
+                color: AppTheme.mint,
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
               ),
-              Text(
-                '$_pouchesPerDay / day',
-                style: const TextStyle(
-                  color: AppTheme.mint,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                ),
-              ),
-            ],
-          ),
-          Slider(
-            value: _pouchesPerDay.toDouble(),
-            min: 0,
-            max: 30,
-            divisions: 30,
-            activeColor: AppTheme.mint,
-            onChanged: (v) => setState(() => _pouchesPerDay = v.round()),
-          ),
-          const SizedBox(height: 12),
-        ],
+            ),
+          ],
+        ),
+        Slider(
+          value: _pouchesPerDay.clamp(1, 30).toDouble(),
+          min: 1,
+          max: 30,
+          divisions: 29,
+          activeColor: AppTheme.mint,
+          onChanged: (v) => setState(() => _pouchesPerDay = v.round()),
+        ),
+        const SizedBox(height: 12),
         const Text(
           'Labeled strength per pouch (mg)',
           style: TextStyle(fontWeight: FontWeight.w700),

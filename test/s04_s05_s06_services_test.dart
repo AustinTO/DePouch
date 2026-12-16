@@ -629,7 +629,7 @@ void main() {
   group('S06 CravingIntelligenceService', () {
     test('catalog marks hands-free driving reset safeWhileDriving and interactive exercises false', () {
       final catalog = CravingIntelligenceService.strategyCatalog;
-      expect(catalog.length, 9);
+      expect(catalog.length, 13);
 
       final drivingSafe = catalog.where((c) => c.safeWhileDriving).toList();
       expect(drivingSafe, isNotEmpty);
@@ -644,6 +644,7 @@ void main() {
         'grounding_54321',
         'movement_reset',
         'focus_distraction',
+        'tactile_unravel',
       ];
       for (final id in interactiveIds) {
         final opt = CravingIntelligenceService.findStrategyById(id);

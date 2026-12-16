@@ -108,6 +108,7 @@ class AdaptivePlannerService {
     required List<RoutineExperience> experiences,
     required List<SetbackReflection> setbacks,
     required List<PlanRevision> revisions,
+    List<HabitContext> contexts = const [],
     DateTime? nowLocal,
   }) {
     final now = nowLocal ?? DateTime.now();
@@ -354,6 +355,15 @@ class AdaptivePlannerService {
       recentExperiences,
     );
     if (strugglingContext != null) {
+      final matchedName = contexts
+          .where((c) => c.id == strugglingContext.habitContextId)
+          .map((c) => c.name)
+          .firstOrNull;
+      final displayName =
+          matchedName ??
+          strugglingContext.habitContextId
+              .replaceFirst('routine_', '')
+              .replaceAll('_', ' ');
       proposals.add(
         PlanProposal(
           id: 'proposal_${ProposalType.practiceEasierRoutine.name}_$todayKey',
@@ -361,12 +371,12 @@ class AdaptivePlannerService {
           type: ProposalType.practiceEasierRoutine,
           title: 'Practice an Easier Routine First',
           explanation:
-              'One high-difficulty routine has had ${strugglingContext.slipCount} recent slips '
+              '$displayName has had ${strugglingContext.slipCount} recent slips '
               '(average difficulty ${strugglingContext.avgDifficulty.toStringAsFixed(1)}/5). '
               'Building nicotine-free wins in a lower-difficulty situation first can strengthen confidence '
               'before returning to your toughest trigger.',
           evidenceSummary:
-              'Context ${strugglingContext.habitContextId}: ${strugglingContext.slipCount} slips, '
+              '$displayName: ${strugglingContext.slipCount} slips, '
               'avg difficulty ${strugglingContext.avgDifficulty.toStringAsFixed(1)}/5 in the last 14 days.',
           payload: {
             'strugglingHabitContextId': strugglingContext.habitContextId,

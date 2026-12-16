@@ -39,61 +39,74 @@ class _HabitsTabState extends State<HabitsTab> {
   void _showAddRoutineDialog(BuildContext context) {
     final nameCtrl = TextEditingController();
     final objectiveCtrl = TextEditingController();
+    String? errorText;
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surface,
-        title: const Text('Add Custom Routine'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Routine name (e.g. Evening Walk)',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppTheme.surface,
+          title: const Text('Add Custom Routine'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Routine name (e.g. Evening Walk)',
+                  errorText: errorText,
+                ),
+                onChanged: (_) {
+                  if (errorText != null) setLocal(() => errorText = null);
+                },
               ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: objectiveCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Practice objective (optional)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: objectiveCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Practice objective (optional)',
-              ),
+            ElevatedButton(
+              onPressed: () async {
+                final name = nameCtrl.text.trim();
+                if (name.isEmpty) {
+                  setLocal(() => errorText = 'Enter a routine name');
+                  return;
+                }
+                final nowUtc = DateTime.now().toUtc();
+                await widget.controller.addOrUpdateHabitContext(
+                  HabitContext(
+                    id: 'routine_custom_${nowUtc.microsecondsSinceEpoch}',
+                    name: name,
+                    iconKey: 'star',
+                    category: 'custom',
+                    isCustom: true,
+                    practiceObjective: objectiveCtrl.text.trim().isEmpty
+                        ? null
+                        : objectiveCtrl.text.trim(),
+                    progressionState: HabitProgressionState.identified,
+                    createdAtUtc: nowUtc,
+                    updatedAtUtc: nowUtc,
+                  ),
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Add Routine'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final name = nameCtrl.text.trim();
-              if (name.isEmpty) return;
-              final nowUtc = DateTime.now().toUtc();
-              await widget.controller.addOrUpdateHabitContext(
-                HabitContext(
-                  id: 'routine_custom_${nowUtc.microsecondsSinceEpoch}',
-                  name: name,
-                  iconKey: 'star',
-                  category: 'custom',
-                  isCustom: true,
-                  practiceObjective: objectiveCtrl.text.trim().isEmpty
-                      ? null
-                      : objectiveCtrl.text.trim(),
-                  progressionState: HabitProgressionState.identified,
-                  createdAtUtc: nowUtc,
-                  updatedAtUtc: nowUtc,
-                ),
-              );
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: const Text('Add Routine'),
-          ),
-        ],
       ),
-    );
+    ).whenComplete(() {
+      nameCtrl.dispose();
+      objectiveCtrl.dispose();
+    });
   }
 
   void _showLogExperienceDialog(BuildContext context, HabitContext routine) {
@@ -176,7 +189,7 @@ class _HabitsTabState extends State<HabitsTab> {
           ],
         ),
       ),
-    );
+    ).whenComplete(notesCtrl.dispose);
   }
 
   @override
@@ -491,12 +504,14 @@ class _HabitsTabState extends State<HabitsTab> {
               onUnlock: () =>
                   widget.onOpenPaywall(ProFeature.advancedAtlasAndRadar),
             )
-          else if (!radar.hasAnyPatterns)
+          else if (!radar.hasEstablishedPatterns)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  radar.evidenceNote,
+                  radar.hasAnyPatterns
+                      ? 'Keep logging across multiple days to surface recurring time windows.'
+                      : radar.evidenceNote,
                   style: const TextStyle(
                     color: AppTheme.textSecondary,
                     fontSize: 13,
@@ -603,10 +618,12 @@ class _HabitsTabState extends State<HabitsTab> {
               ),
             ),
             const SizedBox(height: 8),
-            for (final w in [
-              ...radar.cravingPatterns,
-              ...radar.usePatterns,
-            ].take(6))
+            for (final w
+                in [...radar.cravingPatterns, ...radar.usePatterns]
+                    .where(
+                      (p) => p.evidenceLevel != RadarEvidenceLevel.insufficient,
+                    )
+                    .take(6))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
@@ -627,7 +644,7 @@ class _HabitsTabState extends State<HabitsTab> {
                       ),
                     ),
                     subtitle: Text(
-                      '${w.evidenceLevel.label} (${w.sampleCount} events across ${w.distinctDays} days)',
+                      '${w.evidenceLevel.label} (${w.sampleCount} ${w.sampleCount == 1 ? 'event' : 'events'} across ${w.distinctDays} ${w.distinctDays == 1 ? 'day' : 'days'})',
                       style: const TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 12,

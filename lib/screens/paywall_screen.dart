@@ -363,9 +363,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Core tracking, manual targets, basic Habit Atlas, Craving SOS, and data export are always free.',
-                      style: TextStyle(
+                    Text(
+                      widget.isSubscriptionFirstGate
+                          ? 'Craving SOS and local data export/deletion remain available anytime. Check your connection and retry to load DePouch Pro plans.'
+                          : 'Core tracking, manual targets, basic Habit Atlas, Craving SOS, and data export are always free.',
+                      style: const TextStyle(
                         fontSize: 13,
                         color: AppTheme.textSecondary,
                       ),
@@ -375,7 +377,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: ent.isBusy ? null : ent.loadOffers,
+                            onPressed: ent.isBusy
+                                ? null
+                                : () => ent.loadOffers(
+                                    placement: widget.placement,
+                                  ),
                             child: const Text('Retry Loading Plans'),
                           ),
                         ),

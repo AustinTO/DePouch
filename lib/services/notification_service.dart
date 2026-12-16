@@ -48,6 +48,7 @@ class NotificationService {
   Future<void> initialize() async {
     if (_initialized || !_isSupportedMobilePlatform) return;
     tz_data.initializeTimeZones();
+    _configureLocalTimeZone();
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
@@ -66,6 +67,88 @@ class NotificationService {
     } catch (_) {
       // Safe fallback in headless test environments.
     }
+  }
+
+  /// Resolves the device's local timezone into [tz.local] using the system's
+  /// current UTC offset and timezone abbreviation so scheduled reminders fire
+  /// in local wall-clock time instead of UTC.
+  static tz.Location resolveLocalLocation({DateTime? nowLocal}) {
+    final now = nowLocal ?? DateTime.now();
+    final offsetMs = now.timeZoneOffset.inMilliseconds;
+    final tzName = now.timeZoneName.trim().toUpperCase();
+    final locations = tz.timeZoneDatabase.locations;
+
+    bool isCanonicalRegion(String name) =>
+        name.contains('/') && !name.startsWith('Etc/');
+
+    tz.Location? exactCanonical;
+    tz.Location? exactAny;
+    tz.Location? offsetCanonical;
+    tz.Location? offsetAny;
+
+    for (final entry in locations.entries) {
+      final name = entry.key;
+      final loc = entry.value;
+      final current = loc.currentTimeZone;
+      if (current.offset != offsetMs) continue;
+
+      final abbrMatches =
+          tzName.isNotEmpty && current.abbreviation.toUpperCase() == tzName;
+      final canonical = isCanonicalRegion(name);
+
+      if (abbrMatches && canonical) {
+        exactCanonical ??= loc;
+        break;
+      } else if (abbrMatches) {
+        exactAny ??= loc;
+      } else if (canonical) {
+        offsetCanonical ??= loc;
+      } else {
+        offsetAny ??= loc;
+      }
+    }
+
+    return exactCanonical ?? exactAny ?? offsetCanonical ?? offsetAny ?? tz.UTC;
+  }
+
+  static void _configureLocalTimeZone() {
+    try {
+      tz.setLocalLocation(resolveLocalLocation());
+    } catch (_) {
+      // Fall back to default tz.local if database lookup fails.
+    }
+  }
+
+  /// Computes the next local [tz.TZDateTime] for [item], honoring [item.weekday]
+  /// when scheduling weekly reminders so `dayOfWeekAndTime` fires on the
+  /// intended weekday (e.g., Sunday).
+  static tz.TZDateTime nextFireTime(
+    ScheduledReminder item,
+    tz.TZDateTime now,
+    tz.Location location,
+  ) {
+    var next = tz.TZDateTime(
+      location,
+      now.year,
+      now.month,
+      now.day,
+      item.hour,
+      item.minute,
+    );
+    if (item.weekday != null) {
+      final daysUntil = (item.weekday! - next.weekday + 7) % 7;
+      if (daysUntil > 0) {
+        next = next.add(Duration(days: daysUntil));
+      }
+      if (!next.isAfter(now)) {
+        next = next.add(const Duration(days: 7));
+      }
+      return next;
+    }
+    if (!next.isAfter(now)) {
+      next = next.add(const Duration(days: 1));
+    }
+    return next;
   }
 
   /// Explicit opt-in permission request (never called unexpectedly on cold launch).
@@ -133,11 +216,12 @@ class NotificationService {
 
     // 2. Weekly review (Sunday evening or check-in hour).
     final weeklyMin = profile.dailyCheckinMin ?? (19 * 60);
-    if (!isWithinQuietHours(
-      weeklyMin,
-      profile.quietHoursStartMin,
-      profile.quietHoursEndMin,
-    )) {
+    if (planned.length < maxDaily &&
+        !isWithinQuietHours(
+          weeklyMin,
+          profile.quietHoursStartMin,
+          profile.quietHoursEndMin,
+        )) {
       planned.add(
         ScheduledReminder(
           id: _weeklyReviewId,
@@ -242,17 +326,7 @@ class NotificationService {
 
       final now = tz.TZDateTime.now(tz.local);
       for (final item in schedule) {
-        var next = tz.TZDateTime(
-          tz.local,
-          now.year,
-          now.month,
-          now.day,
-          item.hour,
-          item.minute,
-        );
-        if (!next.isAfter(now)) {
-          next = next.add(const Duration(days: 1));
-        }
+        final next = nextFireTime(item, now, tz.local);
         await _plugin.zonedSchedule(
           item.id,
           item.title,

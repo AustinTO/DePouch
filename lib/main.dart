@@ -101,6 +101,7 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _controller.onAppResumed();
       unawaited(_controller.entitlements.onAppResumed());
     }
   }
@@ -160,8 +161,30 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
                   _controller.entitlements.snapshot,
                   mode: _controller.entitlements.accessMode,
                 ) &&
-                _controller.entitlements.snapshot.status !=
+                _controller.entitlements.snapshot.status ==
                     EntitlementStatus.loading) {
+              mainContent = const Scaffold(
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: AppTheme.mint),
+                      SizedBox(height: 14),
+                      Text(
+                        'Verifying subscription status…',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            } else if (!FeatureAccessPolicy.canAccessMainExperience(
+              _controller.entitlements.snapshot,
+              mode: _controller.entitlements.accessMode,
+            )) {
               mainContent = Builder(
                 builder: (gateCtx) => PaywallScreen(
                   entitlementService: _controller.entitlements,

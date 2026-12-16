@@ -87,24 +87,31 @@ class SosSheet extends StatefulWidget {
       safeWhileDriving: false,
     ),
     SosExerciseOption(
-      id: 'replacement_ritual',
+      id: 'cold_water_mint',
       name: 'Mint / Water Ritual',
       subtitle: 'Give your mouth a clean sensory reset',
       guidance: 'Sip cold water, chew sugar-free mint gum, or use a toothpick/lozenge to satisfy the oral cue without nicotine.',
       safeWhileDriving: true,
     ),
     SosExerciseOption(
-      id: 'driving_safe_reset',
+      id: 'hands_free_driving_reset',
       name: 'Eyes-On-Road Reset',
       subtitle: 'Non-distracting guidance for driving',
       guidance: 'Keep your eyes on the road and hands on the wheel. Take slow nasal exhales, loosen your grip, and wait until you arrive before making any decision.',
       safeWhileDriving: true,
     ),
     SosExerciseOption(
-      id: 'personal_reminder',
+      id: 'personal_motivation',
       name: 'Why I Started',
       subtitle: 'Reconnect with your own reason',
       guidance: 'Read your personal reason slowly. Ask: will one pouch actually solve what I am feeling right now, or restart the loop?',
+      safeWhileDriving: false,
+    ),
+    SosExerciseOption(
+      id: 'focus_distraction',
+      name: 'Quick Focus Shift',
+      subtitle: 'Redirect attention for 2–3 minutes',
+      guidance: 'Spend 2–3 minutes on a quick mental puzzle, message a friend, or tidy one small surface until the cue fades.',
       safeWhileDriving: false,
     ),
     SosExerciseOption(
@@ -175,11 +182,21 @@ class _SosSheetState extends State<SosSheet> {
     _toolCalmedTrigger?.addListener(_onToolCalmed);
   }
 
+  static String _normalizeStrategyId(String? raw) {
+    return switch (raw) {
+      'replacement_ritual' => 'cold_water_mint',
+      'driving_safe_reset' => 'hands_free_driving_reset',
+      'personal_reminder' => 'personal_motivation',
+      null || '' => 'physiological_sigh',
+      _ => raw,
+    };
+  }
+
   @override
   void initState() {
     super.initState();
     _startedAtUtc = DateTime.now().toUtc();
-    _strategyId = widget.recommendedStrategyId ?? 'physiological_sigh';
+    _strategyId = _normalizeStrategyId(widget.recommendedStrategyId);
     _contextId = widget.initialContextId;
   }
 
@@ -205,8 +222,9 @@ class _SosSheetState extends State<SosSheet> {
       setState(() => _running = false);
       return;
     }
-    if (_remainingSec <= 0) {
+    if (_remainingSec <= 0 || _completed) {
       _remainingSec = _selectedDurationSec;
+      _completed = false;
     }
     HapticFeedback.lightImpact();
     setState(() => _running = true);
@@ -268,6 +286,10 @@ class _SosSheetState extends State<SosSheet> {
     final useCustom = customName.isNotEmpty;
     final ctxMatch = widget.contexts.where((c) => c.id == _contextId).toList();
 
+    final timerElapsed = _selectedDurationSec - _remainingSec;
+    final elapsedSeconds = timerElapsed > 0
+        ? timerElapsed
+        : nowUtc.difference(_startedAtUtc).inSeconds.clamp(1, 3600);
     final session = CopingSession(
       id: 'sos_${nowUtc.microsecondsSinceEpoch}',
       startedAtUtc: _startedAtUtc,
@@ -281,7 +303,7 @@ class _SosSheetState extends State<SosSheet> {
           ? 'custom_${customName.toLowerCase()}'
           : _activeExercise.id,
       strategyName: useCustom ? customName : _activeExercise.name,
-      durationSeconds: _selectedDurationSec - _remainingSec,
+      durationSeconds: elapsedSeconds,
       completed: _completed,
       intensityBefore: _intensityBefore,
       intensityAfter: _intensityAfter,
@@ -299,7 +321,8 @@ class _SosSheetState extends State<SosSheet> {
     final visibleExercises = _drivingSafeMode
         ? SosSheet.exercises.where((e) => e.safeWhileDriving).toList()
         : SosSheet.exercises;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom + media.viewPadding.bottom;
 
     return Container(
       constraints: BoxConstraints(
@@ -341,7 +364,7 @@ class _SosSheetState extends State<SosSheet> {
                     setState(() {
                       _drivingSafeMode = v;
                       if (v && !_activeExercise.safeWhileDriving) {
-                        _strategyId = 'driving_safe_reset';
+                        _strategyId = 'hands_free_driving_reset';
                         _timer?.cancel();
                         _running = false;
                       }
@@ -424,7 +447,6 @@ class _SosSheetState extends State<SosSheet> {
                               DepouchMotionAsset.cravingWave.stateMachineName,
                           driveTicker: true,
                           alwaysDraw: true,
-                          onViewModelReady: _onCopingViewModelReady,
                           onPointerInteraction: () {
                             HapticFeedback.selectionClick();
                           },
@@ -510,7 +532,7 @@ class _SosSheetState extends State<SosSheet> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _activeExercise.id == 'personal_reminder'
+                    _activeExercise.id == 'personal_motivation'
                         ? '${_activeExercise.guidance}\n\nYour reason: ${widget.motivationSummary}'
                         : _activeExercise.guidance,
                     style: const TextStyle(

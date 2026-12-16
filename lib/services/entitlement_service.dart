@@ -315,8 +315,9 @@ class RevenueCatBillingGateway implements BillingGateway {
 
       String? introLabel;
       if (verifiedEligible && intro.price == 0) {
-        introLabel =
-            '${intro.periodNumberOfUnits}-${intro.periodUnit.name} free trial';
+        introLabel = intro.periodUnit == PeriodUnit.unknown
+            ? 'Free trial'
+            : '${intro.periodNumberOfUnits}-${intro.periodUnit.name} free trial';
       } else if (verifiedEligible) {
         introLabel = '${intro.priceString} introductory offer';
       }
@@ -496,12 +497,19 @@ class EntitlementService extends ChangeNotifier {
       await _gateway.configure().timeout(const Duration(seconds: 5));
       await refreshEntitlement(prefsOverride: prefsOverride)
           .timeout(const Duration(seconds: 6));
-      await loadOffers().timeout(const Duration(seconds: 6));
     } catch (e) {
       await _applyBoundedOfflineFallback(
         prefsOverride: prefsOverride,
         errorMessage: 'Unable to verify subscription status right now.',
       );
+    }
+
+    // Load offers independently so a slow/failed catalog fetch never
+    // downgrades an already-verified entitlement snapshot.
+    try {
+      await loadOffers().timeout(const Duration(seconds: 6));
+    } catch (_) {
+      // loadOffers records its own user-facing error if needed.
     }
   }
 
@@ -515,7 +523,10 @@ class EntitlementService extends ChangeNotifier {
       final verifiedAt = DateTime.tryParse(verifiedRaw)?.toUtc();
       if (verifiedAt == null) return;
       final now = _clockUtc();
-      if (now.difference(verifiedAt) > offlineGraceDuration) return;
+      if (now.isBefore(verifiedAt) ||
+          now.difference(verifiedAt) > offlineGraceDuration) {
+        return;
+      }
       final expiresRaw = prefs.getString(_cacheExpiresAtKey);
       final expiresAt = expiresRaw != null
           ? DateTime.tryParse(expiresRaw)?.toUtc()
@@ -528,6 +539,7 @@ class EntitlementService extends ChangeNotifier {
         lastVerifiedAtUtc: verifiedAt,
         source: 'bounded_offline_cache',
       );
+      _scheduleExpirationTimer();
       notifyListeners();
     } catch (_) {
       // Ignore cache read failures; live verification will proceed.
@@ -566,29 +578,42 @@ class EntitlementService extends ChangeNotifier {
     });
   }
 
-  Future<void> refreshEntitlement({SharedPreferences? prefsOverride}) async {
+  Future<void> refreshEntitlement({
+    SharedPreferences? prefsOverride,
+    bool clearError = true,
+  }) async {
     final now = _clockUtc();
     try {
+      await _gateway.configure();
       final verified = await _gateway.fetchCurrentEntitlement(nowUtc: now);
       _snapshot = verified;
-      _lastError = null;
+      if (clearError) {
+        _lastError = null;
+      }
       await _persistBoundedCache(verified, prefsOverride: prefsOverride);
       _scheduleExpirationTimer();
       notifyListeners();
     } catch (_) {
       await _applyBoundedOfflineFallback(
         prefsOverride: prefsOverride,
-        errorMessage: 'Offline — subscription status could not be refreshed.',
+        errorMessage: clearError
+            ? 'Offline — subscription status could not be refreshed.'
+            : (_lastError ??
+                  'Offline — subscription status could not be refreshed.'),
       );
     }
   }
 
   Future<void> loadOffers({PaywallPlacement? placement}) async {
     try {
+      await _gateway.configure();
       _remoteConfig = await _gateway.fetchRemoteConfig(
         placementId: placement?.id,
       );
       _offers = await _gateway.fetchOffers(placementId: placement?.id);
+      if (_offers.isNotEmpty) {
+        _lastError = null;
+      }
       notifyListeners();
     } catch (e) {
       _offers = const [];
@@ -639,13 +664,14 @@ class EntitlementService extends ChangeNotifier {
       final verified = await _gateway.purchase(offer);
       _snapshot = verified;
       await _persistBoundedCache(verified, prefsOverride: prefsOverride);
+      _scheduleExpirationTimer();
       _isBusy = false;
       notifyListeners();
       return verified.isPro;
     } catch (e) {
       _isBusy = false;
       _lastError = _friendlyError(e);
-      await refreshEntitlement(prefsOverride: prefsOverride);
+      await refreshEntitlement(prefsOverride: prefsOverride, clearError: false);
       return false;
     }
   }
@@ -656,9 +682,11 @@ class EntitlementService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      await _gateway.configure();
       final verified = await _gateway.restore();
       _snapshot = verified;
       await _persistBoundedCache(verified, prefsOverride: prefsOverride);
+      _scheduleExpirationTimer();
       _isBusy = false;
       if (!verified.isPro) {
         _lastError =

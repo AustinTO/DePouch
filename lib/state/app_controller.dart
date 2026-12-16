@@ -72,8 +72,20 @@ class AppController extends ChangeNotifier {
   PouchEvent? _lastLoggedEvent;
   PouchEvent? get lastLoggedEvent => _lastLoggedEvent;
 
+  String? _lastKnownDateKey;
+
   DateTime get nowLocal => _clockLocal();
   String get todayKey => PouchEvent.dateKeyFor(nowLocal);
+
+  /// Refreshes derived day state if the local calendar date rolled over while
+  /// the app was backgrounded.
+  void onAppResumed() {
+    final currentKey = todayKey;
+    if (_lastKnownDateKey != null && _lastKnownDateKey != currentKey) {
+      _lastKnownDateKey = currentKey;
+      notifyListeners();
+    }
+  }
 
   ProductProfile? get defaultProduct {
     if (_products.isEmpty) return null;
@@ -126,15 +138,38 @@ class AppController extends ChangeNotifier {
     if (persistedPending.isNotEmpty) return persistedPending;
     final p = _profile;
     if (p == null) return const [];
-    return AdaptivePlannerService.evaluateRecommendations(
+
+    final nowUtc = nowLocal.toUtc();
+    final decidedIds = <String>{};
+    final recentlyDecidedTypes = <ProposalType>{};
+    for (final existing in _proposals) {
+      if (existing.status == ProposalStatus.accepted ||
+          existing.status == ProposalStatus.rejected) {
+        decidedIds.add(existing.id);
+        final decidedAt = existing.decidedAtUtc ?? existing.createdAtUtc;
+        if (nowUtc.difference(decidedAt) < const Duration(days: 7)) {
+          recentlyDecidedTypes.add(existing.type);
+        }
+      }
+    }
+
+    final generated = AdaptivePlannerService.evaluateRecommendations(
       profile: p,
       summaries: daySummaries,
       copingSessions: _copingSessions,
       experiences: _routineExperiences,
       setbacks: _setbacks,
       revisions: _planRevisions,
+      contexts: _habitContexts,
       nowLocal: nowLocal,
     );
+    return generated
+        .where(
+          (g) =>
+              !decidedIds.contains(g.id) &&
+              !recentlyDecidedTypes.contains(g.type),
+        )
+        .toList();
   }
 
   Map<String, HabitEvidenceSummary> get habitEvidenceByContext {
@@ -226,6 +261,7 @@ class AppController extends ChangeNotifier {
       await repository.saveHabitContextsBatch(seeded);
       _habitContexts = await repository.loadHabitContexts();
     }
+    _lastKnownDateKey = todayKey;
     notifyListeners();
   }
 

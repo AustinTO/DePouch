@@ -40,7 +40,12 @@ class PlanTab extends StatelessWidget {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            24 + MediaQuery.of(ctx).viewPadding.bottom,
+          ),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,14 +200,19 @@ class PlanTab extends StatelessWidget {
       final d = MetricsEngine.addCalendarDays(todayDate, i);
       final key = PouchEvent.dateKeyFor(d);
       final persisted = controller.dailyTargets[key];
-      final dayIdx = MetricsEngine.calendarDaysBetween(profile.startDate, d);
+      final rev = MetricsEngine.revisionForDate(controller.planRevisions, key);
+      final revStart = rev != null
+          ? PouchEvent.parseDateKey(rev.effectiveDateKey)
+          : profile.startDate;
+      final dayIdx = MetricsEngine.calendarDaysBetween(revStart, d);
       final target =
           persisted?.targetPouches ??
           MetricsEngine.deterministicTargetForDay(
-            strategy: profile.strategy,
-            baselinePouchesPerDay: profile.baselinePouchesPerDay,
-            taperWeeks: profile.taperWeeks,
-            pace: profile.pace,
+            strategy: rev?.strategy ?? profile.strategy,
+            baselinePouchesPerDay:
+                rev?.baselinePouchesPerDay ?? profile.baselinePouchesPerDay,
+            taperWeeks: rev?.taperWeeks ?? profile.taperWeeks,
+            pace: rev?.pace ?? profile.pace,
             dayIndex: dayIdx,
           );
       upcoming.add((dateKey: key, target: target));

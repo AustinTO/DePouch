@@ -443,7 +443,41 @@ class DePouchRepository {
   Future<void> deletePouchEvent(String eventId) async {
     final db = await _db;
     await db.transaction((txn) async {
+      final existing = await txn.query(
+        'pouch_events',
+        columns: ['local_date_key'],
+        where: 'id = ?',
+        whereArgs: [eventId],
+        limit: 1,
+      );
+      final dateKey = existing.isNotEmpty
+          ? existing.first['local_date_key'] as String?
+          : null;
+
       await txn.delete('pouch_events', where: 'id = ?', whereArgs: [eventId]);
+
+      // If this was the last pouch on a partial (unconfirmed) day, revert the
+      // day record back to untracked so Undo leaves no ghost partial status.
+      if (dateKey != null) {
+        final remaining = await txn.query(
+          'pouch_events',
+          columns: ['id'],
+          where: 'local_date_key = ?',
+          whereArgs: [dateKey],
+          limit: 1,
+        );
+        if (remaining.isEmpty) {
+          await txn.update(
+            'daily_records',
+            {
+              'tracking_status': DayTrackingStatus.untracked.name,
+              'updated_at_utc': DateTime.now().toUtc().toIso8601String(),
+            },
+            where: 'date_key = ? AND tracking_status = ? AND confirmed_at_utc IS NULL',
+            whereArgs: [dateKey, DayTrackingStatus.partial.name],
+          );
+        }
+      }
 
       // Recompute last_known_pouch_at_utc from remaining timestamped events.
       final latest = await txn.query(
@@ -513,6 +547,13 @@ class DePouchRepository {
         'plan_revisions',
         revision.toDbMap(),
         conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      // Clear stale future targets from prior revisions (essential when
+      // switching to Tracking Only where futureTargets is empty).
+      await txn.delete(
+        'daily_targets',
+        where: 'date_key >= ?',
+        whereArgs: [revision.effectiveDateKey],
       );
       for (final target in futureTargets) {
         await txn.insert(

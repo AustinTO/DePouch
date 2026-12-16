@@ -555,9 +555,15 @@ class MetricsEngine {
     }
 
     // Average interval between consecutive timestamped pouch events (last 14 days).
+    final intervalCutoffUtc = now.toUtc().subtract(const Duration(days: 14));
     final timestamped =
         events
-            .where((e) => e.occurredAtUtc != null && !e.isLegacyAggregate)
+            .where(
+              (e) =>
+                  e.occurredAtUtc != null &&
+                  !e.isLegacyAggregate &&
+                  !e.occurredAtUtc!.isBefore(intervalCutoffUtc),
+            )
             .map((e) => e.occurredAtUtc!)
             .toList()
           ..sort();
