@@ -234,6 +234,25 @@ class MetricsEngine {
     return DateTime(localDate.year, localDate.month, localDate.day + days);
   }
 
+  /// Recommended taper duration (in weeks, clamped 2..16) for a given
+  /// reduction pace and baseline daily pouch count.
+  static int recommendedTaperWeeks({
+    required PlanPace pace,
+    required int baselinePouchesPerDay,
+  }) {
+    final base = switch (pace) {
+      PlanPace.gentle =>
+        baselinePouchesPerDay >= 15
+            ? 12
+            : (baselinePouchesPerDay >= 8 ? 10 : 8),
+      PlanPace.steady =>
+        baselinePouchesPerDay >= 15 ? 8 : (baselinePouchesPerDay >= 8 ? 6 : 4),
+      PlanPace.ambitious =>
+        baselinePouchesPerDay >= 15 ? 5 : (baselinePouchesPerDay >= 8 ? 4 : 3),
+    };
+    return base.clamp(2, 16);
+  }
+
   /// Monotonic, deterministic daily pouch target (S01.8).
   /// Fixes the legacy day-0 discontinuity where day 0 could be lower than day 1.
   /// Returns null for [GoalStrategy.trackingOnly].

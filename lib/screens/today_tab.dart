@@ -45,6 +45,8 @@ class _TodayTabState extends State<TodayTab> {
   int _appliedConfirmSealSeq = 0;
   int _rehearsalCompleteSeq = 0;
   int _appliedRehearsalCompleteSeq = 0;
+  String? _selectedCueId;
+  bool _showAllTodayLogs = false;
 
   AppController get controller => widget.controller;
   VoidCallback get onOpenSos => widget.onOpenSos;
@@ -61,26 +63,281 @@ class _TodayTabState extends State<TodayTab> {
     return '${mins}m';
   }
 
+  String _formatMg(double mg) =>
+      mg == mg.roundToDouble() ? '${mg.toInt()} mg' : '$mg mg';
+
+  String _formatClock(DateTime? utcDt) {
+    if (utcDt == null) return '';
+    final local = utcDt.toLocal();
+    final h12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final m = local.minute.toString().padLeft(2, '0');
+    final period = local.hour >= 12 ? 'PM' : 'AM';
+    return '$h12:$m $period';
+  }
+
   Future<void> _logPouch(
     BuildContext context, {
     ProductProfile? product,
+    double? mgOverride,
+    int quantity = 1,
+    String? triggerContextId,
+    String? triggerLabel,
+    DateTime? occurredAtLocal,
+    String? notes,
   }) async {
     HapticFeedback.lightImpact();
-    final event = await controller.logQuickPouch(productOverride: product);
+    final cueId = triggerContextId ?? _selectedCueId;
+    String? cueLabel = triggerLabel;
+    if (cueId != null && cueLabel == null) {
+      for (final c in controller.habitContexts) {
+        if (c.id == cueId) {
+          cueLabel = c.name;
+          break;
+        }
+      }
+    }
+    final event = await controller.logQuickPouch(
+      productOverride: product,
+      mgOverride: mgOverride,
+      quantity: quantity,
+      triggerContextId: cueId,
+      triggerLabel: cueLabel,
+      occurredAtLocal: occurredAtLocal,
+      notes: notes,
+    );
     if (!mounted || event == null) return;
-    setState(() => _logPulseSeq++);
+    setState(() {
+      _logPulseSeq++;
+      _selectedCueId = null;
+    });
     if (!context.mounted) return;
+    final name = event.productNameSnapshot ?? _formatMg(event.mgPerPouch);
+    final mgText = _formatMg(event.mgPerPouch);
+    final label = name.toLowerCase().contains('mg') ? name : '$name ($mgText)';
+    final qtyPrefix = event.quantity > 1 ? '${event.quantity}× ' : '';
+    final cueSuffix = cueLabel != null ? ' • $cueLabel' : '';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          duration: const Duration(seconds: 2),
-          content: Text(
-            'Logged ${event.productNameSnapshot ?? '${event.mgPerPouch} mg'} '
-            '(${event.mgPerPouch == event.mgPerPouch.roundToDouble() ? event.mgPerPouch.toInt() : event.mgPerPouch} mg)',
+          duration: const Duration(seconds: 3),
+          content: Text('Logged $qtyPrefix$label$cueSuffix'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              await controller.undoLastPouch();
+              if (mounted) setState(() => _undoPulseSeq++);
+            },
           ),
         ),
       );
+  }
+
+  Future<void> _openDetailedLogSheet(BuildContext context) async {
+    final products = controller.products;
+    var selectedProduct = controller.defaultProduct;
+    var quantity = 1;
+    var minutesAgo = 0;
+    TimeOfDay? customTime;
+    String? cueId = _selectedCueId;
+    final notesCtrl = TextEditingController();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final now = controller.nowLocal;
+          final occurredLocal = customTime != null
+              ? DateTime(
+                  now.year,
+                  now.month,
+                  now.day,
+                  customTime!.hour,
+                  customTime!.minute,
+                )
+              : now.subtract(Duration(minutes: minutesAgo));
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              18,
+              20,
+              24 + MediaQuery.of(ctx).viewPadding.bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Log Pouch Details',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Backdate an earlier pouch, adjust count, or tag a cue.',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+                  if (products.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Product',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final p in products)
+                          ChoiceChip(
+                            label: Text('${p.name} (${p.formattedMg})'),
+                            selected: selectedProduct?.id == p.id,
+                            onSelected: (_) =>
+                                setLocal(() => selectedProduct = p),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Count',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: quantity > 1
+                                ? () => setLocal(() => quantity--)
+                                : null,
+                            icon: const Icon(Icons.remove_circle_outline),
+                          ),
+                          Text(
+                            '$quantity',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: quantity < 10
+                                ? () => setLocal(() => quantity++)
+                                : null,
+                            icon: const Icon(Icons.add_circle_outline),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'When',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final (mins, label) in const [
+                        (0, 'Now'),
+                        (15, '15m ago'),
+                        (60, '1h ago'),
+                        (120, '2h ago'),
+                      ])
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: customTime == null && minutesAgo == mins,
+                          onSelected: (_) => setLocal(() {
+                            customTime = null;
+                            minutesAgo = mins;
+                          }),
+                        ),
+                      ActionChip(
+                        label: Text(
+                          customTime != null
+                              ? customTime!.format(ctx)
+                              : 'Pick time',
+                        ),
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay.fromDateTime(occurredLocal),
+                          );
+                          if (picked != null) {
+                            setLocal(() => customTime = picked);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  if (controller.habitContexts.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Trigger / Cue (optional)',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final c in controller.habitContexts.take(8))
+                          ChoiceChip(
+                            label: Text(c.name),
+                            selected: cueId == c.id,
+                            onSelected: (sel) =>
+                                setLocal(() => cueId = sel ? c.id : null),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Note (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () async {
+                      Navigator.of(ctx).pop();
+                      await _logPouch(
+                        context,
+                        product: selectedProduct,
+                        quantity: quantity,
+                        triggerContextId: cueId,
+                        occurredAtLocal: occurredLocal,
+                        notes: notesCtrl.text.trim().isEmpty
+                            ? null
+                            : notesCtrl.text.trim(),
+                      );
+                    },
+                    child: Text(
+                      quantity > 1
+                          ? 'Log $quantity Pouches'
+                          : 'Save Pouch Log',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    notesCtrl.dispose();
   }
 
   void _openSetbackSheet(BuildContext context) {
@@ -458,7 +715,7 @@ class _TodayTabState extends State<TodayTab> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  // 1-Tap Default Pouch Log + Undo
+                  // 1-Tap Default Pouch Log + Details + Undo
                   Row(
                     children: [
                       Expanded(
@@ -474,6 +731,13 @@ class _TodayTabState extends State<TodayTab> {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      IconButton.outlined(
+                        key: const Key('log_details_pouch_btn'),
+                        tooltip: 'Log earlier / add details',
+                        onPressed: () => _openDetailedLogSheet(context),
+                        icon: const Icon(Icons.schedule_rounded, size: 20),
+                      ),
                       if (controller.lastLoggedEvent != null) ...[
                         const SizedBox(width: 8),
                         OutlinedButton(
@@ -487,8 +751,43 @@ class _TodayTabState extends State<TodayTab> {
                       ],
                     ],
                   ),
-                  if (controller.products.length > 1) ...[
+                  if (controller.habitContexts.isNotEmpty) ...[
                     const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(right: 8),
+                            child: Text(
+                              'Cue:',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          for (final ctx in controller.habitContexts.take(6))
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text(
+                                  ctx.name,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                selected: _selectedCueId == ctx.id,
+                                onSelected: (sel) => setState(
+                                  () => _selectedCueId = sel ? ctx.id : null,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (controller.products.length > 1) ...[
+                    const SizedBox(height: 8),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
@@ -508,6 +807,104 @@ class _TodayTabState extends State<TodayTab> {
                       ),
                     ),
                   ],
+                  Builder(
+                    builder: (context) {
+                      final todayEvents = controller.events
+                          .where((e) => e.localDateKey == snap.todayKey)
+                          .toList()
+                          .reversed
+                          .toList();
+                      if (todayEvents.isEmpty) return const SizedBox.shrink();
+                      final visible = _showAllTodayLogs
+                          ? todayEvents
+                          : todayEvents.take(3).toList();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Today’s logs (${todayEvents.length})',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
+                              if (todayEvents.length > 3)
+                                TextButton(
+                                  onPressed: () => setState(
+                                    () => _showAllTodayLogs =
+                                        !_showAllTodayLogs,
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(48, 24),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: Text(
+                                    _showAllTodayLogs
+                                        ? 'Show less'
+                                        : 'Show all (${todayEvents.length})',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          for (final ev in visible)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    _formatClock(ev.occurredAtUtc),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppTheme.textSecondary,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '${ev.quantity > 1 ? '${ev.quantity}× ' : ''}${ev.productNameSnapshot ?? _formatMg(ev.mgPerPouch)}'
+                                      '${ev.triggerLabel != null ? ' • ${ev.triggerLabel}' : ''}',
+                                      style: const TextStyle(fontSize: 12.5),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete log',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 28,
+                                      minHeight: 28,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: AppTheme.textSecondary,
+                                    ),
+                                    onPressed: () async {
+                                      await controller.deletePouchEvent(ev.id);
+                                      if (mounted) {
+                                        setState(() => _undoPulseSeq++);
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                   const SizedBox(height: 12),
                   // Explicit daily confirmation (never infer abstinence from missing days)
                   Row(

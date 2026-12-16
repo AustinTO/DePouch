@@ -69,8 +69,9 @@ class AppController extends ChangeNotifier {
   List<SetbackReflection> _setbacks = const [];
   List<SetbackReflection> get setbacks => _setbacks;
 
-  PouchEvent? _lastLoggedEvent;
-  PouchEvent? get lastLoggedEvent => _lastLoggedEvent;
+  final List<PouchEvent> _undoStack = [];
+  PouchEvent? get lastLoggedEvent =>
+      _undoStack.isNotEmpty ? _undoStack.last : null;
 
   String? _lastKnownDateKey;
 
@@ -348,6 +349,7 @@ class AppController extends ChangeNotifier {
   Future<PouchEvent?> logQuickPouch({
     ProductProfile? productOverride,
     double? mgOverride,
+    int quantity = 1,
     String? triggerContextId,
     String? triggerLabel,
     DateTime? occurredAtLocal,
@@ -359,20 +361,22 @@ class AppController extends ChangeNotifier {
     final product = productOverride ?? defaultProduct;
     final localDt = occurredAtLocal ?? nowLocal;
     final utcDt = localDt.toUtc();
+    final safeQty = quantity.clamp(1, 20);
     final mg = mgOverride ?? product?.mgPerPouch ?? p.baselineMgPerPouch;
     final canPrice = product?.canPrice ?? p.baselineCanPrice;
     final perCan = product?.pouchesPerCan ?? p.baselinePouchesPerCan;
-    final cost = perCan > 0 ? canPrice / perCan : 0.0;
+    final cost = perCan > 0 ? (canPrice / perCan) * safeQty : 0.0;
+    final dateKey = PouchEvent.dateKeyFor(localDt);
 
     final event = PouchEvent(
       id: repository.generateId('ev', now: utcDt),
       occurredAtUtc: utcDt,
-      localDateKey: PouchEvent.dateKeyFor(localDt),
+      localDateKey: dateKey,
       localHour: localDt.hour,
       localWeekday: localDt.weekday,
       tzOffsetMinutes: localDt.timeZoneOffset.inMinutes,
       mgPerPouch: mg,
-      quantity: 1,
+      quantity: safeQty,
       productId: product?.id,
       productNameSnapshot:
           product?.name ??
@@ -389,22 +393,39 @@ class AppController extends ChangeNotifier {
     );
 
     await repository.logPouchEvent(event);
-    _lastLoggedEvent = event;
+
+    // If that day was previously confirmed zero-use, downgrade to partial so
+    // the logged pouch and day status stay consistent.
+    final existingDay = _dailyRecords[dateKey];
+    if (existingDay != null &&
+        existingDay.status == DayTrackingStatus.confirmedZero) {
+      await repository.saveDailyRecord(
+        existingDay.copyWith(
+          status: DayTrackingStatus.partial,
+          clearConfirmedAt: true,
+          updatedAtUtc: utcDt,
+        ),
+      );
+    }
+
+    _undoStack.add(event);
+    if (_undoStack.length > 10) {
+      _undoStack.removeAt(0);
+    }
     await reloadAll();
     return event;
   }
 
   Future<void> undoLastPouch() async {
-    final last = _lastLoggedEvent;
-    if (last == null) return;
+    if (_undoStack.isEmpty) return;
+    final last = _undoStack.removeLast();
     await repository.deletePouchEvent(last.id);
-    _lastLoggedEvent = null;
     await reloadAll();
   }
 
   Future<void> deletePouchEvent(String eventId) async {
     await repository.deletePouchEvent(eventId);
-    if (_lastLoggedEvent?.id == eventId) _lastLoggedEvent = null;
+    _undoStack.removeWhere((e) => e.id == eventId);
     await reloadAll();
   }
 
@@ -716,7 +737,7 @@ class AppController extends ChangeNotifier {
   Future<void> resetAllData() async {
     await notifications.cancelAll();
     await repository.clearAllUserData();
-    _lastLoggedEvent = null;
+    _undoStack.clear();
     await reloadAll();
   }
 }

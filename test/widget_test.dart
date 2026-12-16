@@ -162,6 +162,8 @@ void main() {
       expect(controller.events.length, 0);
 
       // Open free Craving SOS & toggle driving-safe mode
+      await tester.ensureVisible(find.byKey(const Key('open_sos_btn')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('open_sos_btn')));
       await tester.pumpAndSettle();
       expect(find.text('Craving SOS'), findsAtLeastNWidgets(1));
@@ -192,6 +194,11 @@ void main() {
       // Return to Today & open Settings
       await tester.tap(find.text('Today'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byTooltip('Settings'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(

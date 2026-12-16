@@ -39,90 +39,117 @@ class PlanTab extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            18,
-            20,
-            24 + MediaQuery.of(ctx).viewPadding.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Edit Reduction Plan',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Changing strategy updates future targets while preserving your historical logs and achievements.',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<GoalStrategy>(
-                  initialValue: strategy,
-                  decoration: const InputDecoration(labelText: 'Strategy'),
-                  items: GoalStrategy.values
-                      .map(
-                        (s) => DropdownMenuItem(value: s, child: Text(s.label)),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setLocal(() => strategy = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final p in PlanPace.values)
-                      ChoiceChip(
-                        label: Text(p.label),
-                        selected: pace == p,
-                        onSelected: (_) => setLocal(() => pace = p),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Target timeline'),
+        builder: (ctx, setLocal) {
+          final showTaperControls =
+              strategy == GoalStrategy.gradualReduction ||
+              strategy == GoalStrategy.strengthReduction ||
+              strategy == GoalStrategy.targetDateQuit;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              18,
+              20,
+              24 + MediaQuery.of(ctx).viewPadding.bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Edit Reduction Plan',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Changing strategy updates future targets while preserving your historical logs and achievements.',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<GoalStrategy>(
+                    initialValue: strategy,
+                    decoration: const InputDecoration(labelText: 'Strategy'),
+                    items: GoalStrategy.values
+                        .map(
+                          (s) =>
+                              DropdownMenuItem(value: s, child: Text(s.label)),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setLocal(() => strategy = v);
+                    },
+                  ),
+                  if (showTaperControls) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final p in PlanPace.values)
+                          ChoiceChip(
+                            label: Text(p.label),
+                            selected: pace == p,
+                            onSelected: (_) => setLocal(() {
+                              pace = p;
+                              weeks = MetricsEngine.recommendedTaperWeeks(
+                                pace: p,
+                                baselinePouchesPerDay:
+                                    profile.baselinePouchesPerDay,
+                              );
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Text(
-                      '$weeks weeks',
+                      pace.description,
                       style: const TextStyle(
-                        color: AppTheme.mint,
-                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Target timeline'),
+                        Text(
+                          '$weeks weeks',
+                          style: const TextStyle(
+                            color: AppTheme.mint,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: weeks.toDouble(),
+                      min: 2,
+                      max: 16,
+                      divisions: 14,
+                      activeColor: AppTheme.mint,
+                      onChanged: (v) => setLocal(() => weeks = v.round()),
+                    ),
                   ],
-                ),
-                Slider(
-                  value: weeks.toDouble(),
-                  min: 2,
-                  max: 16,
-                  divisions: 14,
-                  activeColor: AppTheme.mint,
-                  onChanged: (v) => setLocal(() => weeks = v.round()),
-                ),
-                const SizedBox(height: 14),
-                ElevatedButton(
-                  onPressed: () async {
-                    await controller.updatePlanManually(
-                      strategy: strategy,
-                      pace: pace,
-                      taperWeeks: weeks,
-                    );
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  child: const Text('Save Plan Revision'),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: () async {
+                      await controller.updatePlanManually(
+                        strategy: strategy,
+                        pace: pace,
+                        taperWeeks: weeks,
+                      );
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    child: const Text('Save Plan Revision'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

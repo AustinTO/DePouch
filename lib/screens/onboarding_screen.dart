@@ -64,6 +64,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   };
   PlanPace _pace = PlanPace.steady;
   int _taperWeeks = 6;
+  bool _timelineManuallyAdjusted = false;
   bool _enableReminders = false;
   String? _previewSelectedRoutineId;
   CopingLabToolMode _previewTactileMode = CopingLabToolMode.unravel;
@@ -117,6 +118,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       curve: Curves.easeInCubic,
     );
   }
+
+  int _recommendedTaperWeeks(PlanPace pace, int pouchesPerDay) =>
+      MetricsEngine.recommendedTaperWeeks(
+        pace: pace,
+        baselinePouchesPerDay: pouchesPerDay,
+      );
 
   int _baselineNodeCount() {
     final daily = (_pouchesPerDay / 3).round();
@@ -507,7 +514,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           max: 30,
           divisions: 29,
           activeColor: AppTheme.mint,
-          onChanged: (v) => setState(() => _pouchesPerDay = v.round()),
+          onChanged: (v) => setState(() {
+            _pouchesPerDay = v.round();
+            if (!_timelineManuallyAdjusted) {
+              _taperWeeks = _recommendedTaperWeeks(_pace, _pouchesPerDay);
+            }
+          }),
           onChangeEnd: (_) => setState(() => _planPulseSeq++),
         ),
         const SizedBox(height: 12),
@@ -739,15 +751,21 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  String _matchedCopingTip() {
-    if (_selectedRoutineIds.contains(HabitAtlasService.commuteDrivingId)) {
+  String _matchedCopingTip(String routineId) {
+    if (routineId == HabitAtlasService.commuteDrivingId) {
       return 'Eyes-On-Road Reset & Mint/Water Ritual';
     }
-    if (_selectedRoutineIds.contains(HabitAtlasService.highStressId)) {
+    if (routineId == HabitAtlasService.highStressId) {
       return 'Physiological Sigh & UNRAVEL tactile release';
     }
-    if (_selectedRoutineIds.contains(HabitAtlasService.morningCoffeeId)) {
+    if (routineId == HabitAtlasService.morningCoffeeId) {
       return 'Delay Timer & Morning Coffee Rehearsal';
+    }
+    if (routineId == HabitAtlasService.deepWorkId) {
+      return '90-second Urge Surf & Focus Reset';
+    }
+    if (routineId == HabitAtlasService.afterMealsId) {
+      return '2-minute Walk or Gum Swap';
     }
     return 'Urge Surfing & Tactile Coping Lab';
   }
@@ -795,9 +813,31 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         _strategy == GoalStrategy.targetDateQuit;
     final yearlySpend = draft.baselineYearlySpend.round();
     final monthlySpend = (draft.baselineYearlySpend / 12).round();
-    final projectedAnnualSavings = _strategy == GoalStrategy.trackingOnly
-        ? 0
-        : (yearlySpend * 0.72).round();
+    final int projectedAnnualSavings;
+    if (_strategy == GoalStrategy.trackingOnly) {
+      projectedAnnualSavings = 0;
+    } else if (_strategy == GoalStrategy.immediateCessation ||
+        _strategy == GoalStrategy.postQuitMaintenance) {
+      projectedAnnualSavings = yearlySpend;
+    } else {
+      var scheduledPouches = 0;
+      for (var d = 0; d < 365; d++) {
+        scheduledPouches +=
+            MetricsEngine.deterministicTargetForDay(
+              strategy: draft.strategy,
+              baselinePouchesPerDay: draft.baselinePouchesPerDay,
+              taperWeeks: draft.taperWeeks,
+              pace: draft.pace,
+              dayIndex: d,
+            ) ??
+            draft.baselinePouchesPerDay;
+      }
+      final baselineYearPouches = draft.baselinePouchesPerDay * 365;
+      final savedRatio = baselineYearPouches > 0
+          ? (1.0 - (scheduledPouches / baselineYearPouches)).clamp(0.0, 1.0)
+          : 0.0;
+      projectedAnnualSavings = (yearlySpend * savedRatio).round();
+    }
     final previewContexts = _buildPreviewContexts();
     final activePreviewId =
         previewContexts.any((c) => c.id == _previewSelectedRoutineId)
@@ -859,6 +899,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   'Tracking-only mode: no daily cap while you map your real baseline.',
                   style: TextStyle(color: AppTheme.textSecondary),
                 )
+              else if (!showTaperControls)
+                Text(
+                  _strategy == GoalStrategy.immediateCessation
+                      ? 'Target: 0 pouches / day starting today with full SOS & routine support.'
+                      : 'Maintenance: 0 pouches / day — protect routines & log cravings honestly.',
+                  style: const TextStyle(color: AppTheme.textSecondary),
+                )
               else
                 Row(
                   children: [
@@ -901,7 +948,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         ),
         const SizedBox(height: 4),
         Text(
-          'Tap any routine node to preview how DePouch isolates triggers. Selected: ${activePreviewCtx.name} — ${_matchedCopingTip()}.',
+          'Tap any routine node to preview how DePouch isolates triggers. Selected: ${activePreviewCtx.name} — ${_matchedCopingTip(activePreviewCtx.id)}.',
           style: const TextStyle(
             fontSize: 12.5,
             color: AppTheme.textSecondary,
@@ -1026,9 +1073,22 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 ChoiceChip(
                   label: Text(p.label),
                   selected: _pace == p,
-                  onSelected: (_) => setState(() => _pace = p),
+                  onSelected: (_) => setState(() {
+                    _pace = p;
+                    _timelineManuallyAdjusted = false;
+                    _taperWeeks = _recommendedTaperWeeks(p, _pouchesPerDay);
+                    _planPulseSeq++;
+                  }),
                 ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _pace.description,
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 12.5,
+            ),
           ),
           const SizedBox(height: 16),
           Row(
@@ -1053,7 +1113,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             max: 16,
             divisions: 14,
             activeColor: AppTheme.mint,
-            onChanged: (v) => setState(() => _taperWeeks = v.round()),
+            onChanged: (v) => setState(() {
+              _timelineManuallyAdjusted = true;
+              _taperWeeks = v.round();
+            }),
+            onChangeEnd: (_) => setState(() => _planPulseSeq++),
           ),
         ],
         const SizedBox(height: 12),
