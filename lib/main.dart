@@ -262,8 +262,12 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
                               alwaysDraw: true,
                               onViewModelReady: _onSplashViewModelReady,
                               onFallback: _onSplashFallback,
-                              loadingPlaceholder: (_) =>
-                                  const ColoredBox(color: AppTheme.bg),
+                              loadingPlaceholder: (_) => Image.asset(
+                                'assets/rive/launch_splash_frame0.png',
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) =>
+                                    const ColoredBox(color: AppTheme.bg),
+                              ),
                               onBind: (vm, reduced) {
                                 final w = MotionBindingWriter(vm);
                                 w.setBool('isPaused', false);
