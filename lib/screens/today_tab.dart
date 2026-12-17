@@ -570,9 +570,11 @@ class _TodayTabState extends State<TodayTab> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      SizedBox(
+                      Container(
                         width: 84,
                         height: 84,
+                        clipBehavior: Clip.antiAlias,
+                        decoration: const BoxDecoration(shape: BoxShape.circle),
                         child: DepouchMotionView(
                           assetId: DepouchMotionAsset.dailyBudgetRing.id,
                           assetPath:

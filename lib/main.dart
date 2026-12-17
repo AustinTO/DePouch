@@ -88,9 +88,9 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
     _splashFinishedTrigger?.addListener(_onSplashFinishedTrigger);
     if (_showLaunchSplash) {
       _splashTimer?.cancel();
-      // The script advances by at most 50 ms per frame. Let its finished
-      // signal drive the transition even if startup drops frames.
-      _splashTimer = Timer(const Duration(seconds: 6), _dismissSplash);
+      // Just above DURATION = 3.00s so cold-start asset/shader loading
+      // never cuts off the flight mid-air.
+      _splashTimer = Timer(const Duration(milliseconds: 3450), _dismissSplash);
     }
   }
 
@@ -283,7 +283,7 @@ class _DePouchAppState extends State<DePouchApp> with WidgetsBindingObserver {
           return Stack(
             children: [
               // Start onboarding's clock only when the splash begins to fade.
-              if (!splashVisible) mainContent,
+              if (!_controller.loading) mainContent,
               Positioned.fill(
                 child: IgnorePointer(
                   ignoring: !splashVisible,

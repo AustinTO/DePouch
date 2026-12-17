@@ -576,7 +576,7 @@ class SettingsScreen extends StatelessWidget {
                     const Divider(height: 1),
                     ListTile(
                       title: const Text('Support & Feedback'),
-                      subtitle: const Text('austin@puphr.com'),
+                      subtitle: const Text('contact@puphr.com'),
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                       onTap: () => launchUrl(
                         Uri.parse('https://depouch.app.puphr.com/support/'),
