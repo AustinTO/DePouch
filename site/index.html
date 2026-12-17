@@ -27,14 +27,18 @@
     "@type": "SoftwareApplication",
     "name": "DePouch",
     "applicationCategory": "HealthApplication",
-    "operatingSystem": "iOS (coming soon), Android (planned)",
+    "operatingSystem": "iOS, Android",
     "url": "https://depouch.app.puphr.com/",
-    "downloadUrl": "https://apps.apple.com/app/id6846341479",
+    "downloadUrl": "https://depouch.app.puphr.com/download",
+    "installUrl": [
+      "https://apps.apple.com/app/id6846341479",
+      "https://play.google.com/store/apps/details?id=com.puphr.depouch"
+    ],
     "description": "Quit the habit, not just the pouch. DePouch is a private, offline-first nicotine pouch tracker featuring one-tap fractional mg logging, user-controlled adaptive reduction plans, Habit Atlas & Freedom Rehearsals, a personal Coping Playbook, Craving Radar, and free Craving SOS.",
     "publisher": {
       "@type": "Organization",
       "name": "Puphr LLC",
-      "email": "austin@puphr.com"
+      "email": "contact@puphr.com"
     }
   }
   </script>
@@ -94,7 +98,7 @@
         <a href="#craving-timer">Craving Timer</a>
         <a href="/guides/">Guides</a>
         <a href="/support/">Support</a>
-        <a class="nav-cta" href="https://apps.apple.com/app/id6846341479">App Store (Coming Soon)</a>
+        <a id="nav-store-cta" class="nav-cta" href="/download">Get DePouch</a>
       </nav>
     </header>
 
@@ -107,12 +111,13 @@
           <p class="lead">
             Most trackers only count days until a slip wipes them out. DePouch combines one-tap fractional mg logging, transparent adaptive reduction plans, and routine-by-routine Habit Atlas practice—100% locally on your device.
           </p>
-          <div class="hero-actions">
-            <a class="btn" href="https://apps.apple.com/app/id6846341479">App Store — Coming Soon (iOS)</a>
+          <div class="hero-actions" id="hero-store-actions">
+            <a id="hero-store-primary" class="btn" href="https://apps.apple.com/app/id6846341479">Download on App Store</a>
+            <a id="hero-store-secondary" class="btn btn-secondary" href="https://play.google.com/store/apps/details?id=com.puphr.depouch">Get it on Google Play</a>
             <a class="btn btn-secondary" href="#craving-timer">Try Free Craving Timer</a>
           </div>
-          <p class="small muted">
-            iOS release in preparation (<a href="https://apps.apple.com/app/id6846341479">App Store ID 6846341479</a>). Android / Google Play version planned.
+          <p class="small muted" id="hero-store-note">
+            Available for iOS (<a href="https://apps.apple.com/app/id6846341479">App Store</a>) and Android (<a href="https://play.google.com/store/apps/details?id=com.puphr.depouch">Google Play</a>), or use our <a href="/download">smart device link</a>.
           </p>
           <ul class="trust-pills" aria-label="Key guarantees">
             <li>No account required</li>
@@ -416,6 +421,26 @@
         </div>
       </section>
 
+      <!-- Store Download Funnel -->
+      <section id="download" class="section" aria-labelledby="download-title">
+        <div class="card">
+          <div class="section-header">
+            <span class="tag tag-free">iOS &amp; Android</span>
+            <h2 id="download-title">Get DePouch on Your Device</h2>
+            <p class="muted" id="download-platform-hint" style="margin:0">
+              Choose your platform below, or share <code>https://depouch.app.puphr.com/download</code> to automatically route iPhone/iPad visitors to the App Store and Android visitors to Google Play.
+            </p>
+          </div>
+          <div class="hero-actions" style="margin-bottom:8px">
+            <a id="card-ios-btn" class="btn" href="https://apps.apple.com/app/id6846341479">App Store (iOS)</a>
+            <a id="card-android-btn" class="btn btn-secondary" href="https://play.google.com/store/apps/details?id=com.puphr.depouch">Google Play (Android)</a>
+          </div>
+          <p class="small muted" style="margin:8px 0 0">
+            Package ID: <code>com.puphr.depouch</code> &middot; App Store ID: <code>6846341479</code> &middot; <a href="/privacy/">Privacy Policy</a> &middot; <a href="/support/">Support</a>
+          </p>
+        </div>
+      </section>
+
       <!-- FAQ -->
       <section id="faq" class="section" aria-labelledby="faq-title">
         <div class="section-header">
@@ -445,7 +470,7 @@
     </main>
 
     <footer>
-      <span>&copy; 2026 Puphr LLC &middot; <a href="mailto:austin@puphr.com">austin@puphr.com</a></span>
+      <span>&copy; 2026 Puphr LLC &middot; <a href="mailto:contact@puphr.com">contact@puphr.com</a></span>
       <div class="footer-links">
         <a href="/guides/">Guides</a>
         <a href="/support/">Support</a>
@@ -724,6 +749,72 @@
           resetTimer();
         });
       });
+
+      // Device-aware App Store / Google Play funneling
+      (function setupStoreFunnel() {
+        const IOS_URL = 'https://apps.apple.com/app/id6846341479';
+        const ANDROID_URL = 'https://play.google.com/store/apps/details?id=com.puphr.depouch';
+        const ua = navigator.userAgent || '';
+        const platformHint = (navigator.userAgentData && navigator.userAgentData.platform) || '';
+        const isAndroid = /android/i.test(ua) || /^android$/i.test(platformHint);
+        const isIOS = !isAndroid && (
+          /iphone|ipad|ipod/i.test(ua) ||
+          /^ios$/i.test(platformHint) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+        );
+
+        const navCta = document.getElementById('nav-store-cta');
+        const primaryBtn = document.getElementById('hero-store-primary');
+        const secondaryBtn = document.getElementById('hero-store-secondary');
+        const heroNote = document.getElementById('hero-store-note');
+        const cardHint = document.getElementById('download-platform-hint');
+        const cardIos = document.getElementById('card-ios-btn');
+        const cardAndroid = document.getElementById('card-android-btn');
+
+        if (isIOS) {
+          if (navCta) {
+            navCta.textContent = 'Download for iOS';
+            navCta.href = IOS_URL;
+          }
+          if (primaryBtn) {
+            primaryBtn.textContent = 'Download on the App Store';
+            primaryBtn.href = IOS_URL;
+          }
+          if (secondaryBtn) {
+            secondaryBtn.textContent = 'Also on Google Play';
+            secondaryBtn.href = ANDROID_URL;
+          }
+          if (heroNote) {
+            heroNote.innerHTML = 'iOS device detected — primary button routes directly to the <a href="' + IOS_URL + '">Apple App Store</a>.';
+          }
+          if (cardHint) {
+            cardHint.textContent = 'iPhone / iPad detected. Tap App Store below to open DePouch directly on iOS.';
+          }
+        } else if (isAndroid) {
+          if (navCta) {
+            navCta.textContent = 'Get on Google Play';
+            navCta.href = ANDROID_URL;
+          }
+          if (primaryBtn) {
+            primaryBtn.textContent = 'Get it on Google Play';
+            primaryBtn.href = ANDROID_URL;
+          }
+          if (secondaryBtn) {
+            secondaryBtn.textContent = 'Also on App Store';
+            secondaryBtn.href = IOS_URL;
+          }
+          if (heroNote) {
+            heroNote.innerHTML = 'Android device detected — primary button routes directly to <a href="' + ANDROID_URL + '">Google Play</a>.';
+          }
+          if (cardHint) {
+            cardHint.textContent = 'Android device detected. Tap Google Play below to open DePouch directly.';
+          }
+          if (cardIos && cardAndroid) {
+            cardIos.className = 'btn btn-secondary';
+            cardAndroid.className = 'btn';
+          }
+        }
+      })();
 
       updateCalculator();
       resetTimer();

@@ -6,7 +6,7 @@
 **Support URL:** `https://depouch.app.puphr.com/support/`  
 **Privacy Policy:** `https://depouch.app.puphr.com/privacy/`  
 **Terms of Use:** `https://depouch.app.puphr.com/terms/`  
-**Contact:** `austin@puphr.com`
+**Contact:** `contact@puphr.com`
 
 ---
 

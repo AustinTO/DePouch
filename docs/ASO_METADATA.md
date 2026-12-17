@@ -8,7 +8,7 @@
 - Support: `https://depouch.app.puphr.com/support/`
 - Privacy Policy: `https://depouch.app.puphr.com/privacy/`
 - Terms of Use: `https://depouch.app.puphr.com/terms/`
-- Contact: `austin@puphr.com`
+- Contact: `contact@puphr.com`
 
 > **Truthfulness Guardrail:** Store copy below strictly reflects DePouch's S01–S07 feature set (one-tap fractional mg logging, adaptive reduction plans, Habit Atlas & Freedom Rehearsals, personal Coping Playbook, Craving Radar, free immediate Craving SOS, and 100% local private storage). It contains **no** claims for Rive, Freedom Worlds, absorbed-dose estimation, or guaranteed clinical healing timelines.
 
