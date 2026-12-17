@@ -78,8 +78,8 @@ definitions:
         APP_BIN=$(find "$TMP_IPA_DIR/Payload" -name "Runner" -type f | head -n 1)
         echo "Checking Rive native symbols in IPA..."
         SYMBOLS=$( (xcrun nm -gU "$APP_BIN" ; find "$TMP_IPA_DIR/Payload" -name "*.framework" -exec sh -c 'for fw; do xcrun nm -gU "$fw/$(basename "$fw" .framework)" 2>/dev/null || true; done' _ {} +) )
-        echo "$SYMBOLS" | grep -q "_loadRiveFile" || { echo "ERROR: missing _loadRiveFile symbol"; exit 1; }
-        echo "$SYMBOLS" | grep -q "_makeFlutterFactory" || { echo "ERROR: missing _makeFlutterFactory symbol"; exit 1; }
+        [[ "$SYMBOLS" == *"_loadRiveFile"* ]] || { echo "ERROR: missing _loadRiveFile symbol"; exit 1; }
+        [[ "$SYMBOLS" == *"_makeFlutterFactory"* ]] || { echo "ERROR: missing _makeFlutterFactory symbol"; exit 1; }
         echo "Verified both _loadRiveFile and _makeFlutterFactory symbols."
         rm -rf "$TMP_IPA_DIR"
 
